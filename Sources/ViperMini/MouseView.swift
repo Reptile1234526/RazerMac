@@ -56,37 +56,97 @@ struct MouseView: View {
         .accessibilityHidden(true)
     }
 
-    private func fill(_ b: MouseButton) -> Color { highlight == b ? .accentColor : Color(white: 0.27) }
+    private var accent: Color { .accentColor }
+    private func lit(_ b: MouseButton) -> Bool { highlight == b }
+
+    /// A raised plastic part: shaded from the light at the top, or the accent color when pointed out.
+    private func part(_ b: MouseButton) -> AnyShapeStyle {
+        lit(b) ? AnyShapeStyle(accent.gradient)
+            : AnyShapeStyle(LinearGradient(colors: [Color(white: 0.32), Color(white: 0.15)], startPoint: .top, endPoint: .bottom))
+    }
 
     private func drawing(color: Color, level: Double, u: Double) -> some View {
-        ZStack {
-            // Light on the desk, from the strip under the rear of the mouse
+        let shell = BodyShape()
+        let glow = color.opacity(level)
+        return ZStack {
+            // Underglow on the desk: the light strip runs around the rear edge
             Ellipse()
-                .fill(RadialGradient(colors: [color.opacity(0.75 * level), color.opacity(0)], center: .center,
-                                     startRadius: 20 * u, endRadius: 72 * u))
-                .frame(width: 150 * u, height: 130 * u).position(x: 50 * u, y: 145 * u)
-            // Side buttons stick out on the left
-            Capsule().fill(fill(.forward)).frame(width: 8 * u, height: 23 * u).position(x: 10 * u, y: 66 * u)
-            Capsule().fill(fill(.back)).frame(width: 8 * u, height: 23 * u).position(x: 10 * u, y: 91 * u)
-            BodyShape().fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.09)], startPoint: .top, endPoint: .bottom))
-            if highlight == .right {
-                Rectangle().fill(Color.accentColor.opacity(0.75)).frame(width: 50 * u, height: 78 * u)
-                    .position(x: 76 * u, y: 39 * u).mask(BodyShape())
+                .fill(RadialGradient(colors: [color.opacity(0.65 * level), color.opacity(0.22 * level), .clear], center: .center,
+                                     startRadius: 12 * u, endRadius: 78 * u))
+                .frame(width: 168 * u, height: 128 * u).position(x: 50 * u, y: 146 * u)
+            // Contact shadow
+            shell.fill(Color.black.opacity(0.6)).offset(y: 3 * u).blur(radius: 4 * u)
+            // The light strip itself, glowing out from under the rear half
+            shell.stroke(glow.opacity(0.9), lineWidth: 3.4 * u).blur(radius: 3.2 * u)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.42), .init(color: .white, location: 0.72)], startPoint: .top, endPoint: .bottom))
+            // Side buttons, on the left edge
+            sideButton(.forward, y: 66, u)
+            sideButton(.back, y: 92, u)
+            // Shell: matte black, rounded
+            shell.fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.12), Color(white: 0.07)], startPoint: .top, endPoint: .bottom))
+            shell.fill(RadialGradient(colors: [Color.white.opacity(0.11), .clear], center: UnitPoint(x: 0.42, y: 0.6), startRadius: 0, endRadius: 58 * u))
+            shell.fill(LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.24),
+                                              .init(color: .clear, location: 0.76), .init(color: .black.opacity(0.55), location: 1)],
+                                      startPoint: .leading, endPoint: .trailing))
+            // The two main buttons catch a little more light
+            shell.fill(LinearGradient(colors: [Color.white.opacity(0.07), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.41)))
+            if lit(.right) {
+                Rectangle().fill(accent.opacity(0.5)).frame(width: 50 * u, height: 77 * u).position(x: 75 * u, y: 39 * u).mask(shell)
             }
-            BodyShape().stroke(Color(white: 0.36), lineWidth: 1)
-            Path { p in
-                p.move(to: CGPoint(x: 50 * u, y: 1 * u)); p.addLine(to: CGPoint(x: 50 * u, y: 78 * u))
-                p.move(to: CGPoint(x: 13 * u, y: 78 * u)); p.addLine(to: CGPoint(x: 87 * u, y: 78 * u))
-            }.stroke(Color(white: 0.04), lineWidth: 1.5)
-            Capsule().fill(Color(white: 0.04)).frame(width: 14 * u, height: 36 * u).position(x: 50 * u, y: 31 * u)
-            Capsule().fill(fill(.middle)).frame(width: 8 * u, height: 26 * u).position(x: 50 * u, y: 31 * u)
-            Capsule().fill(fill(.dpi)).frame(width: 7 * u, height: 14 * u).position(x: 50 * u, y: 62 * u)
-            // Palm light: a plain ring, not Razer's logo
-            Circle().fill(RadialGradient(colors: [color.opacity(0.5 * level), color.opacity(0)], center: .center,
-                                         startRadius: 4 * u, endRadius: 22 * u))
-                .frame(width: 44 * u, height: 44 * u).position(x: 50 * u, y: 138 * u)
-            Circle().stroke(Color(white: 0.28), lineWidth: 3 * u).frame(width: 18 * u, height: 18 * u).position(x: 50 * u, y: 138 * u)
-            Circle().stroke(color.opacity(level), lineWidth: 3 * u).frame(width: 18 * u, height: 18 * u).position(x: 50 * u, y: 138 * u)
+            // Rim light along the edge
+            shell.stroke(LinearGradient(colors: [Color.white.opacity(0.4), Color.white.opacity(0.07), Color.white.opacity(0.16)], startPoint: .top, endPoint: .bottom),
+                         lineWidth: 0.7 * u)
+            // Seams: down the middle, and where the buttons end
+            seam(from: (50, 2), to: (50, 78), u)
+            seam(from: (12.5, 78), to: (87.5, 78), u, curve: 3)
+            // Scroll wheel in its slot
+            RoundedRectangle(cornerRadius: 5 * u, style: .continuous).fill(Color.black)
+                .overlay(RoundedRectangle(cornerRadius: 5 * u, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.6 * u))
+                .frame(width: 13 * u, height: 35 * u).position(x: 50 * u, y: 31 * u)
+            wheel(u).frame(width: 7.5 * u, height: 28 * u).position(x: 50 * u, y: 31 * u)
+                .shadow(color: lit(.middle) ? accent : .clear, radius: 4 * u)
+            // DPI button behind the wheel
+            RoundedRectangle(cornerRadius: 2.6 * u, style: .continuous).fill(part(.dpi))
+                .overlay(RoundedRectangle(cornerRadius: 2.6 * u, style: .continuous).stroke(Color.black.opacity(0.8), lineWidth: 0.7 * u))
+                .frame(width: 6 * u, height: 11 * u).position(x: 50 * u, y: 61.5 * u)
+                .shadow(color: lit(.dpi) ? accent : .clear, radius: 4 * u)
+            // A plain engraved mark on the palm (not Razer's logo)
+            Circle().stroke(Color.black.opacity(0.55), lineWidth: 1.6 * u).frame(width: 15 * u, height: 15 * u).position(x: 50 * u, y: 139 * u)
+            Circle().stroke(Color.white.opacity(0.07), lineWidth: 0.6 * u).frame(width: 15 * u, height: 15 * u).position(x: 50 * u, y: 139.8 * u)
+        }
+    }
+
+    private func sideButton(_ b: MouseButton, y: Double, _ u: Double) -> some View {
+        Capsule().fill(part(b))
+            .overlay(Capsule().stroke(Color.black.opacity(0.85), lineWidth: 0.7 * u))
+            .frame(width: 7.5 * u, height: 23 * u).position(x: 9.5 * u, y: y * u)
+            .shadow(color: lit(b) ? accent : .clear, radius: 4 * u)
+    }
+
+    private func seam(from a: (Double, Double), to b: (Double, Double), _ u: Double, curve: Double = 0) -> some View {
+        let path = Path { p in
+            p.move(to: CGPoint(x: a.0 * u, y: a.1 * u))
+            p.addQuadCurve(to: CGPoint(x: b.0 * u, y: b.1 * u), control: CGPoint(x: (a.0 + b.0) / 2 * u, y: ((a.1 + b.1) / 2 + curve) * u))
+        }
+        return ZStack {
+            path.stroke(Color.white.opacity(0.09), lineWidth: 0.6 * u).offset(x: 0.5 * u, y: 0.5 * u)
+            path.stroke(Color.black, lineWidth: 1.1 * u)
+        }.mask(BodyShape())
+    }
+
+    /// Rubber wheel with grip ridges, shaded like a cylinder.
+    private func wheel(_ u: Double) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 3.5 * u, style: .continuous)
+        return ZStack {
+            shape.fill(lit(.middle) ? AnyShapeStyle(accent.gradient)
+                       : AnyShapeStyle(LinearGradient(colors: [Color(white: 0.1), Color(white: 0.38), Color(white: 0.1)], startPoint: .leading, endPoint: .trailing)))
+            GeometryReader { g in
+                Path { p in
+                    var y = 1.2 * u
+                    while y < g.size.height { p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: g.size.width, y: y)); y += 1.9 * u }
+                }.stroke(Color.black.opacity(0.55), lineWidth: 0.55 * u)
+            }.mask(shape)
+            shape.fill(LinearGradient(colors: [Color.black.opacity(0.55), .clear, .clear, Color.black.opacity(0.55)], startPoint: .top, endPoint: .bottom))
         }
     }
 }

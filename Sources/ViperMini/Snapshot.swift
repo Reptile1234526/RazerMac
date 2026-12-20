@@ -10,6 +10,13 @@ func runSnapshot(to path: String, what: String) -> Int32 {
     let size: NSSize, root: AnyView
     switch what {
     case "Settings": size = NSSize(width: 460, height: 230); root = AnyView(SettingsView())
+    case "Mouse": size = NSSize(width: 900, height: 520)
+        root = AnyView(HStack(spacing: 60) {
+            MouseView(lighting: Lighting(effect: .solid, color: RGB(r: 255, g: 0, b: 0)), brightness: 255, animate: false)
+            MouseView(lighting: Lighting(effect: .solid, color: RGB(r: 0, g: 255, b: 120)), brightness: 255, highlight: .forward, animate: false)
+            MouseView(lighting: Lighting(effect: .solid, color: RGB(r: 40, g: 120, b: 255)), brightness: 255, highlight: .middle, animate: false)
+            MouseView(lighting: Lighting(effect: .off), brightness: 0, highlight: .right, animate: false)
+        }.padding(50).frame(height: 520).background(Color(white: 0.16)))
     case "Indicator": size = NSSize(width: 260, height: 190)
         root = AnyView(DPIIndicatorView(dpi: 1600, stage: 2, count: 5).frame(width: 200, height: 132).padding(30).background(Color(white: 0.5)))
     default:
@@ -21,7 +28,7 @@ func runSnapshot(to path: String, what: String) -> Int32 {
     window.contentView = view
     window.orderBack(nil)
     let deadline = Date().addingTimeInterval(10)
-    while !model.loaded, Date() < deadline, what != "Settings", what != "Indicator" { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    while !model.loaded, Date() < deadline, what != "Settings", what != "Indicator", what != "Mouse" { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
     RunLoop.main.run(until: Date().addingTimeInterval(0.8)) // let SwiftUI lay out the loaded form
     guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return 1 }
     view.cacheDisplay(in: view.bounds, to: rep)
