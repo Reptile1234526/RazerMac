@@ -4,18 +4,18 @@ extension RGB {
     var swiftUI: Color { Color(.sRGB, red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255) }
 }
 
-/// Outline of the mouse seen from above, in a 100 x 190 box.
+/// Outline of the mouse seen from above, in a 100 x 170 box.
 private struct BodyShape: Shape {
     func path(in r: CGRect) -> Path {
-        func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x / 100 * r.width, y: r.minY + y / 190 * r.height) }
+        func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x / 100 * r.width, y: r.minY + y / 170 * r.height) }
         var s = Path()
         s.move(to: p(50, 1))
-        s.addCurve(to: p(91, 14), control1: p(68, 1), control2: p(88, 2))
-        s.addCurve(to: p(88, 88), control1: p(96, 40), control2: p(87, 62))
-        s.addCurve(to: p(50, 189), control1: p(93, 130), control2: p(96, 189))
-        s.addCurve(to: p(12, 88), control1: p(4, 189), control2: p(7, 130))
-        s.addCurve(to: p(9, 14), control1: p(13, 62), control2: p(4, 40))
-        s.addCurve(to: p(50, 1), control1: p(12, 2), control2: p(32, 1))
+        s.addCurve(to: p(90, 9), control1: p(66, 0), control2: p(84, 2))
+        s.addCurve(to: p(94, 62), control1: p(96, 20), control2: p(95, 44))
+        s.addCurve(to: p(50, 169), control1: p(96, 112), control2: p(93, 170))
+        s.addCurve(to: p(6, 62), control1: p(7, 170), control2: p(4, 112))
+        s.addCurve(to: p(10, 9), control1: p(5, 44), control2: p(4, 20))
+        s.addCurve(to: p(50, 1), control1: p(16, 2), control2: p(34, 0))
         return s
     }
 }
@@ -23,9 +23,9 @@ private struct BodyShape: Shape {
 /// The right main button: right of the wheel groove, down to the angled seam.
 private struct RightButton: Shape {
     func path(in r: CGRect) -> Path {
-        func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x / 100 * r.width, y: r.minY + y / 190 * r.height) }
+        func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x / 100 * r.width, y: r.minY + y / 170 * r.height) }
         var s = Path()
-        s.move(to: p(57, 0)); s.addLine(to: p(100, 0)); s.addLine(to: p(100, 116)); s.addLine(to: p(59, 84)); s.addLine(to: p(57, 84))
+        s.move(to: p(57, 0)); s.addLine(to: p(100, 0)); s.addLine(to: p(100, 104)); s.addLine(to: p(58, 78)); s.addLine(to: p(57, 78))
         s.closeSubpath()
         return s
     }
@@ -63,7 +63,7 @@ struct MouseView: View {
                 drawing(color: color, level: level * Double(brightness) / 255, u: g.size.width / 100)
             }
         }
-        .aspectRatio(100 / 204, contentMode: .fit)
+        .aspectRatio(100 / 184, contentMode: .fit)
         .accessibilityHidden(true)
     }
 
@@ -86,25 +86,25 @@ struct MouseView: View {
             Ellipse()
                 .fill(RadialGradient(colors: [color.opacity(0.65 * level), color.opacity(0.22 * level), .clear], center: .center,
                                      startRadius: 10 * u, endRadius: 62 * u))
-                .frame(width: 150 * u, height: 96 * u).position(x: 50 * u, y: 176 * u)
+                .frame(width: 160 * u, height: 92 * u).position(x: 50 * u, y: 158 * u)
             // Contact shadow
             shell.fill(Color.black.opacity(0.6)).offset(y: 3 * u).blur(radius: 4 * u)
             // The light strip itself, glowing out from under the rear half
             shell.stroke(glow.opacity(0.9), lineWidth: 3.4 * u).blur(radius: 3.2 * u)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.68), .init(color: .white, location: 0.86)], startPoint: .top, endPoint: .bottom))
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.66), .init(color: .white, location: 0.86)], startPoint: .top, endPoint: .bottom))
             // Side buttons, on the left edge
-            sideButton(.forward, y: 79, u)
-            sideButton(.back, y: 106, u)
+            sideButton(.forward, y: 68, u)
+            sideButton(.back, y: 94, u)
             // Shell: matte black, rounded
             shell.fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.12), Color(white: 0.07)], startPoint: .top, endPoint: .bottom))
-            shell.fill(RadialGradient(colors: [Color.white.opacity(0.11), .clear], center: UnitPoint(x: 0.42, y: 0.6), startRadius: 0, endRadius: 58 * u))
+            shell.fill(RadialGradient(colors: [Color.white.opacity(0.11), .clear], center: UnitPoint(x: 0.42, y: 0.6), startRadius: 0, endRadius: 62 * u))
             shell.fill(LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.24),
                                               .init(color: .clear, location: 0.76), .init(color: .black.opacity(0.55), location: 1)],
                                       startPoint: .leading, endPoint: .trailing))
             // The two main buttons catch a little more light
             shell.fill(LinearGradient(colors: [Color.white.opacity(0.07), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.55)))
             if lit(.right) {
-                RightButton().fill(accent.opacity(0.5)).frame(width: 100 * u, height: 190 * u).mask(shell)
+                RightButton().fill(accent.opacity(0.5)).frame(width: 100 * u, height: 170 * u).mask(shell)
             }
             // Rim light along the edge
             shell.stroke(LinearGradient(colors: [Color.white.opacity(0.4), Color.white.opacity(0.07), Color.white.opacity(0.16)], startPoint: .top, endPoint: .bottom),
@@ -112,21 +112,21 @@ struct MouseView: View {
             // Seams: down the middle, and where the buttons end
             chevron(u)
             // Scroll wheel in its slot
-            RoundedRectangle(cornerRadius: 5 * u, style: .continuous).fill(Color.black)
+            RoundedRectangle(cornerRadius: 5 * u, style: .continuous).fill(Color(white: 0.055))
                 .overlay(RoundedRectangle(cornerRadius: 5 * u, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 0.6 * u))
-                .frame(width: 14 * u, height: 80 * u).position(x: 50 * u, y: 38 * u).mask(shell)
-            wheel(u).frame(width: 8 * u, height: 34 * u).position(x: 50 * u, y: 33 * u)
+                .frame(width: 12.5 * u, height: 76 * u).position(x: 50 * u, y: 34 * u).mask(shell)
+            wheel(u).frame(width: 9 * u, height: 32 * u).position(x: 50 * u, y: 30 * u)
                 .shadow(color: lit(.middle) ? accent : .clear, radius: 4 * u)
             // DPI button behind the wheel
             RoundedRectangle(cornerRadius: 2.2 * u, style: .continuous).fill(part(.dpi))
                 .overlay(RoundedRectangle(cornerRadius: 2.2 * u, style: .continuous).stroke(Color.black.opacity(0.8), lineWidth: 0.7 * u))
-                .frame(width: 8 * u, height: 8 * u).position(x: 50 * u, y: 66 * u)
+                .frame(width: 9 * u, height: 9 * u).position(x: 50 * u, y: 62 * u)
                 .shadow(color: lit(.dpi) ? accent : .clear, radius: 4 * u)
             // A plain engraved mark on the palm (not Razer's logo)
-            Circle().stroke(Color(white: 0.2), lineWidth: 1.6 * u).frame(width: 15 * u, height: 15 * u).position(x: 50 * u, y: 150 * u)
-            Circle().stroke(glow, lineWidth: 1.6 * u).frame(width: 15 * u, height: 15 * u).position(x: 50 * u, y: 150 * u)
+            Circle().stroke(Color(white: 0.2), lineWidth: 1.6 * u).frame(width: 15 * u, height: 15 * u).position(x: 50 * u, y: 140 * u)
+            Circle().stroke(glow, lineWidth: 1.6 * u).frame(width: 15 * u, height: 15 * u).position(x: 50 * u, y: 140 * u)
                 .shadow(color: glow, radius: 3 * u)
-            }.frame(width: 100 * u, height: 190 * u)
+            }.frame(width: 100 * u, height: 170 * u)
         }
     }
 
@@ -145,10 +145,10 @@ struct MouseView: View {
     private func chevron(_ u: Double) -> some View {
         func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * u, y: y * u) }
         let line = Path { p in
-            p.move(to: pt(0, 116)); p.addLine(to: pt(41, 84)); p.addLine(to: pt(59, 84)); p.addLine(to: pt(100, 116))
+            p.move(to: pt(0, 104)); p.addLine(to: pt(42, 78)); p.addLine(to: pt(58, 78)); p.addLine(to: pt(100, 104))
         }
         let ridge = Path { p in
-            p.move(to: pt(0, 124)); p.addLine(to: pt(40, 91)); p.addLine(to: pt(60, 91)); p.addLine(to: pt(100, 124))
+            p.move(to: pt(0, 112)); p.addLine(to: pt(41, 85)); p.addLine(to: pt(59, 85)); p.addLine(to: pt(100, 112))
         }
         return ZStack {
             line.stroke(Color.white.opacity(0.1), lineWidth: 0.6 * u).offset(y: 0.6 * u)
@@ -160,7 +160,7 @@ struct MouseView: View {
     private func sideButton(_ b: MouseButton, y: Double, _ u: Double) -> some View {
         Capsule().fill(part(b))
             .overlay(Capsule().stroke(Color.black.opacity(0.85), lineWidth: 0.7 * u))
-            .frame(width: 7.5 * u, height: 25 * u).position(x: 10 * u, y: y * u)
+            .frame(width: 7 * u, height: 24 * u).position(x: 5.5 * u, y: y * u)
             .shadow(color: lit(b) ? accent : .clear, radius: 4 * u)
     }
 
