@@ -40,7 +40,7 @@ struct MouseView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var moves: Bool {
-        animate && !reduceMotion && [.breathing, .breathingDual, .breathingRandom, .spectrum].contains(lighting.effect)
+        animate && !reduceMotion && [.breathing, .breathingDual, .breathingRandom, .spectrum, .wave].contains(lighting.effect)
     }
 
     private func light(at t: Double) -> (Color, Double) {
@@ -48,11 +48,11 @@ struct MouseView: View {
         let cycle = Int(t / 3)
         switch lighting.effect {
         case .off: return (.clear, 0)
-        case .solid, .reactive: return (lighting.color.swiftUI, 1)
+        case .solid, .reactive, .on: return (lighting.color.swiftUI, 1)
         case .breathing: return (lighting.color.swiftUI, pulse)
         case .breathingDual: return ((cycle % 2 == 0 ? lighting.color : lighting.color2).swiftUI, pulse)
         case .breathingRandom: return (Color(hue: Double(cycle * 37 % 100) / 100, saturation: 1, brightness: 1), pulse)
-        case .spectrum: return (Color(hue: moves ? (t / 8).truncatingRemainder(dividingBy: 1) : 0.38, saturation: 1, brightness: 1), 1)
+        case .spectrum, .wave: return (Color(hue: moves ? (t / 8).truncatingRemainder(dividingBy: 1) : 0.38, saturation: 1, brightness: 1), 1)
         }
     }
 
@@ -203,5 +203,39 @@ struct IconView: View {
                 .frame(width: 824, height: 824)
                 .clipShape(RoundedRectangle(cornerRadius: 185, style: .continuous))
         }.frame(width: 1024, height: 1024)
+    }
+}
+
+/// A plain lit mouse, for models without their own drawing.
+struct GenericMouseView: View {
+    var lighting: Lighting
+    var brightness: Int
+
+    var body: some View {
+        let level = lighting.effect == .off ? 0 : Double(brightness) / 255
+        let color: Color = lighting.effect == .spectrum || lighting.effect == .wave || lighting.effect == .breathingRandom
+            ? Color(hue: 0.38, saturation: 1, brightness: 1) : lighting.color.swiftUI
+        GeometryReader { g in
+            let u = g.size.width / 100
+            ZStack {
+                Ellipse()
+                    .fill(RadialGradient(colors: [color.opacity(0.55 * level), .clear], center: .center, startRadius: 8 * u, endRadius: 60 * u))
+                    .frame(width: 150 * u, height: 100 * u).position(x: 50 * u, y: 150 * u)
+                BodyShape().fill(Color.black.opacity(0.6)).offset(y: 3 * u).blur(radius: 4 * u)
+                BodyShape().fill(LinearGradient(colors: [Color(white: 0.22), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
+                BodyShape().fill(RadialGradient(colors: [Color.white.opacity(0.1), .clear], center: UnitPoint(x: 0.42, y: 0.6), startRadius: 0, endRadius: 62 * u))
+                BodyShape().stroke(Color.white.opacity(0.18), lineWidth: 0.7 * u)
+                Path { p in p.move(to: CGPoint(x: 50 * u, y: 1 * u)); p.addLine(to: CGPoint(x: 50 * u, y: 72 * u)) }
+                    .stroke(Color.black, lineWidth: 1.1 * u)
+                Path { p in p.move(to: CGPoint(x: 6 * u, y: 72 * u)); p.addQuadCurve(to: CGPoint(x: 94 * u, y: 72 * u), control: CGPoint(x: 50 * u, y: 80 * u)) }
+                    .stroke(Color.black, lineWidth: 1.1 * u).mask(BodyShape())
+                RoundedRectangle(cornerRadius: 4 * u).fill(Color(white: 0.3)).frame(width: 8 * u, height: 24 * u).position(x: 50 * u, y: 28 * u)
+                Circle().stroke(color.opacity(level), lineWidth: 1.6 * u).frame(width: 15 * u, height: 15 * u)
+                    .position(x: 50 * u, y: 135 * u).shadow(color: color.opacity(level), radius: 3 * u)
+            }
+            .frame(width: 100 * u, height: 170 * u)
+        }
+        .aspectRatio(100 / 170, contentMode: .fit)
+        .accessibilityHidden(true)
     }
 }

@@ -4,23 +4,30 @@ import SwiftUI
 struct PerformanceSections: View {
     @EnvironmentObject var model: Model
     var body: some View {
-        Section {
-            ForEach(model.config.stages.dpi.indices, id: \.self) { StageRow(index: $0) }
-            if model.config.stages.dpi.count < 5 {
-                Button("Add stage", systemImage: "plus") {
-                    var s = model.config.stages
-                    s.dpi.append(min((s.dpi.last ?? 800) + 400, 8500))
-                    model.setStages(s)
+        let info = model.info
+        if info?.dpi ?? true {
+            Section {
+                ForEach(model.config.stages.dpi.indices, id: \.self) { StageRow(index: $0) }
+                if info?.stages ?? true, model.config.stages.dpi.count < 5 {
+                    Button("Add stage", systemImage: "plus") {
+                        var s = model.config.stages
+                        s.dpi.append(min((s.dpi.last ?? 800) + 400, info?.dpiRange.upperBound ?? 8500))
+                        model.setStages(s)
+                    }
                 }
+            } header: { Text(info?.stages ?? true ? "DPI stages" : "DPI") } footer: {
+                Text(info?.stages ?? true ? "The DPI button on the mouse steps through these. Up to \(String(info?.dpiRange.upperBound ?? 8500)) DPI."
+                     : "Up to \(String(info?.dpiRange.upperBound ?? 8500)) DPI.")
+                    .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
-        } header: { Text("DPI stages") } footer: {
-            Text("The DPI button on the mouse steps through these.")
-                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
         }
+        if let i = info, i.hasScroll { ScrollWheelSection() }
         Section {
-            Picker("Polling rate", selection: Binding(get: { model.config.poll }, set: model.setPoll)) {
-                ForEach([125, 500, 1000], id: \.self) { Text("\(String($0)) Hz").tag($0) }
-            }.pickerStyle(.segmented)
+            if let rates = info?.pollRates, !rates.isEmpty {
+                Picker("Polling rate", selection: Binding(get: { model.config.poll }, set: model.setPoll)) {
+                    ForEach(rates, id: \.self) { Text(rates.count > 4 && $0 >= 1000 ? "\($0 / 1000)K" : "\(String($0)) Hz").tag($0) }
+                }.pickerStyle(.segmented)
+            }
             LabeledContent("Pointer speed and acceleration") {
                 Button("Open Mac settings") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Mouse-Settings.extension")!)
@@ -41,7 +48,8 @@ struct StageRow: View {
     private func set(_ v: Int) {
         guard index < model.config.stages.dpi.count else { return }
         var s = model.config.stages
-        s.dpi[index] = min(max(v, Mouse.dpiRange.lowerBound), Mouse.dpiRange.upperBound)
+        let range = model.info?.dpiRange ?? 100...8500
+        s.dpi[index] = min(max(v, range.lowerBound), range.upperBound)
         if s != model.config.stages { model.setStages(s) }
     }
 
@@ -66,13 +74,13 @@ struct StageRow: View {
             .accessibilityAddTraits(active ? .isSelected : [])
             // Logarithmic, so the commonly used low values are not squeezed into one end
             Slider(value: Binding(get: { log2(Double(value)) }, set: { set(Int((pow(2, $0) / 50).rounded()) * 50) }),
-                   in: log2(100)...log2(8500))
+                   in: log2(100)...log2(Double(model.info?.dpiRange.upperBound ?? 8500)))
                 .labelsHidden()
                 .accessibilityLabel("Stage \(index + 1) DPI").accessibilityValue("\(value)")
             TextField("DPI", text: $text)
                 .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
                 .monospacedDigit().frame(width: 64).focused($editing).onSubmit(commit)
-            Button {
+            if model.info?.stages ?? true { Button {
                 var s = model.config.stages
                 s.dpi.remove(at: index)
                 if s.active > index || s.active >= s.dpi.count { s.active -= 1 }
@@ -80,7 +88,7 @@ struct StageRow: View {
             } label: { Image(systemName: "minus.circle") }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .disabled(model.config.stages.dpi.count == 1)
-                .accessibilityLabel("Remove stage \(index + 1)")
+                .accessibilityLabel("Remove stage \(index + 1)") }
         }
         .onAppear { text = String(value) }
         .onChange(of: value) { _, v in if !editing { text = String(v) } }
@@ -90,21 +98,34 @@ struct StageRow: View {
 
 struct LightingSection: View {
     @EnvironmentObject var model: Model
+    var body: some View {
+        let zones = model.info?.zoneList ?? []
+        ForEach(zones) { z in ZoneSection(zone: z, titled: zones.count > 1) }
+    }
+}
+
+/// Effect, colors and brightness for one lit area.
+struct ZoneSection: View {
+    @EnvironmentObject var model: Model
+    let zone: Zone
+    let titled: Bool
+
+    private var lighting: Lighting { model.lighting(zone) }
 
     private func bind<T>(_ key: WritableKeyPath<Lighting, T>) -> Binding<T> {
-        Binding(get: { model.config.lighting[keyPath: key] }, set: { v in
-            var l = model.config.lighting
+        Binding(get: { lighting[keyPath: key] }, set: { v in
+            var l = lighting
             l[keyPath: key] = v
-            model.setLighting(l)
+            model.setLighting(l, zone: zone)
         })
     }
 
     private func color(_ key: WritableKeyPath<Lighting, RGB>) -> Binding<Color> {
-        Binding(get: { model.config.lighting[keyPath: key].swiftUI }, set: { new in
+        Binding(get: { lighting[keyPath: key].swiftUI }, set: { new in
             guard let c = NSColor(new).usingColorSpace(.sRGB) else { return }
             func byte(_ v: CGFloat) -> UInt8 { UInt8((min(max(v, 0), 1) * 255).rounded()) }
             let rgb = RGB(r: byte(c.redComponent), g: byte(c.greenComponent), b: byte(c.blueComponent))
-            if rgb != model.config.lighting[keyPath: key] { bind(key).wrappedValue = rgb }
+            if rgb != lighting[keyPath: key] { bind(key).wrappedValue = rgb }
         })
     }
 
@@ -118,7 +139,7 @@ struct LightingSection: View {
         LabeledContent(title) {
             HStack(spacing: 7) {
                 ForEach(Self.swatches, id: \.0) { name, rgb in
-                    let on = model.config.lighting[keyPath: key] == rgb
+                    let on = lighting[keyPath: key] == rgb
                     Button { bind(key).wrappedValue = rgb } label: {
                         Circle().fill(rgb.swiftUI).frame(width: 18, height: 18)
                             .overlay(Circle().stroke(Color.primary.opacity(on ? 1 : 0.2), lineWidth: on ? 2 : 1))
@@ -131,26 +152,91 @@ struct LightingSection: View {
     }
 
     var body: some View {
-        let effect = model.config.lighting.effect
+        let effect = lighting.effect
+        let effects = model.info?.effects(zone) ?? []
         Section {
-            Picker("Effect", selection: bind(\.effect)) { ForEach(Effect.allCases) { Text($0.rawValue).tag($0) } }
-            if effect.usesColor { colorRow("Color", \.color) }
+            if !effects.isEmpty {
+                Picker("Effect", selection: bind(\.effect)) { ForEach(effects) { Text($0.rawValue).tag($0) } }
+            }
+            if effect.usesColor && effects.contains(effect) { colorRow("Color", \.color) }
             if effect == .breathingDual { colorRow("Second color", \.color2) }
             if effect == .reactive {
                 Picker("Glow after a click", selection: bind(\.speed)) {
                     Text("Shortest").tag(1); Text("Short").tag(2); Text("Long").tag(3); Text("Longest").tag(4)
                 }
             }
-            if effect != .off {
+            if effect == .wave {
+                Picker("Direction", selection: bind(\.direction)) { Text("Forward").tag(1); Text("Backward").tag(2) }
+                    .pickerStyle(.segmented)
+            }
+            if effect != .off, model.info?.hasBrightness(zone) ?? false {
                 LabeledContent("Brightness") {
                     HStack {
-                        Slider(value: Binding(get: { Double(model.config.brightness) }, set: { model.setBrightness(Int($0.rounded())) }), in: 0...255)
-                            .labelsHidden().accessibilityLabel("Brightness")
-                        Text("\(Int((Double(model.config.brightness) / 255 * 100).rounded()))%")
+                        Slider(value: Binding(get: { Double(model.brightness(zone)) }, set: { model.setBrightness(Int($0.rounded()), zone: zone) }), in: 0...255)
+                            .labelsHidden().accessibilityLabel("\(zone.name) brightness")
+                        Text("\(Int((Double(model.brightness(zone)) / 255 * 100).rounded()))%")
                             .monospacedDigit().frame(width: 44, alignment: .trailing)
                     }
                 }
             }
+        } header: {
+            if titled { Text(zone.name) }
+        }
+    }
+}
+
+struct ScrollWheelSection: View {
+    @EnvironmentObject var model: Model
+    var body: some View {
+        let e = model.extras
+        Section("Scroll wheel") {
+            if let v = e.freeSpin {
+                Toggle("Free spin", isOn: Binding(get: { v }, set: model.setFreeSpin))
+            }
+            if let v = e.scrollAcceleration {
+                Toggle("Scroll acceleration", isOn: Binding(get: { v }, set: model.setScrollAcceleration))
+            }
+            if let v = e.smartReel {
+                Toggle("Switch to free spin when you scroll fast", isOn: Binding(get: { v }, set: model.setSmartReel))
+            }
+        }
+    }
+}
+
+struct PowerSection: View {
+    @EnvironmentObject var model: Model
+    var body: some View {
+        let e = model.extras
+        if let b = e.battery {
+            Section("Battery") {
+                LabeledContent("Charge") {
+                    HStack(spacing: 8) {
+                        Image(systemName: e.charging == true ? "battery.100percent.bolt" : b > 60 ? "battery.75percent" : b > 20 ? "battery.25percent" : "battery.0percent")
+                            .foregroundStyle(b <= 20 && e.charging != true ? Color.red : Color.secondary)
+                        Text("\(b)%" + (e.charging == true ? ", charging" : "")).monospacedDigit()
+                    }
+                }
+            }
+        }
+        if e.idleMinutes != nil || e.lowBattery != nil {
+            Section {
+                if let m = e.idleMinutes {
+                    Picker("Sleep after", selection: Binding(get: { m }, set: { model.setIdle(minutes: $0) })) {
+                        ForEach(Array(Set([1, 2, 3, 5, 10, 15, m])).sorted(), id: \.self) { Text("\($0) min").tag($0) }
+                    }
+                }
+                if let l = e.lowBattery {
+                    Picker("Low battery warning at", selection: Binding(get: { l }, set: { model.setLowBattery(percent: $0) })) {
+                        ForEach(Array(Set([5, 10, 15, 20, 25, l])).sorted(), id: \.self) { Text("\($0)%").tag($0) }
+                    }
+                }
+            } footer: {
+                Text("Sleep saves battery when the mouse isn't moving.")
+                    .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        if e == Extras() {
+            Section { Text("This mouse didn't report any battery or sleep settings.").foregroundStyle(.secondary) }
         }
     }
 }

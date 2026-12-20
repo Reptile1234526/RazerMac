@@ -11,6 +11,7 @@ let appVersion = "2.0"
 enum Main {
     static func main() {
         if CommandLine.arguments.contains("--selftest") { exit(runSelfTest()) }
+        if CommandLine.arguments.contains("--probe") { exit(runProbe()) }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             let a = CommandLine.arguments
             exit(MainActor.assumeIsolated { runSnapshot(to: a[i + 1], what: i + 2 < a.count ? a[i + 2] : "Performance") })
@@ -80,13 +81,27 @@ func showAbout() {
 }
 
 enum Pane: String, CaseIterable, Identifiable {
-    case performance = "Performance", lighting = "Lighting", buttons = "Buttons", profiles = "Profiles"
+    case performance = "Performance", lighting = "Lighting", buttons = "Buttons", power = "Power", profiles = "Profiles"
+
+    /// The sections this mouse has.
+    static func list(for info: MouseInfo?) -> [Pane] {
+        guard let i = info else { return [] }
+        return allCases.filter {
+            switch $0 {
+            case .lighting: return !i.zoneList.isEmpty
+            case .buttons: return i.canRemap
+            case .power: return i.hasPower
+            default: return true
+            }
+        }
+    }
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .performance: return "gauge.with.dots.needle.67percent"
         case .lighting: return "lightbulb.max"
         case .buttons: return "computermouse"
+        case .power: return "battery.75percent"
         case .profiles: return "square.stack"
         }
     }
@@ -95,6 +110,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .performance: return .blue
         case .lighting: return .pink
         case .buttons: return .indigo
+        case .power: return .green
         case .profiles: return .teal
         }
     }
@@ -107,8 +123,9 @@ enum Pane: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .performance: return "Sensitivity and how often the mouse reports to the Mac."
-        case .lighting: return "The light under the logo. Saved on the mouse, so it stays the same on any computer."
+        case .lighting: return "Colors and effects. Saved on the mouse, so they stay the same on any computer."
         case .buttons: return "What each button does. Saved on the mouse."
+        case .power: return "Battery, and when the mouse goes to sleep to save it."
         case .profiles: return "Saved sets of all settings. Picking one writes it to the mouse."
         }
     }
@@ -123,6 +140,9 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             Sidebar(section: $section, highlight: section == .buttons ? hovered : nil)
+                .onChange(of: model.selected) { _, _ in
+                    if !Pane.list(for: model.info).contains(section) { section = .performance }
+                }
                 .navigationSplitViewColumnWidth(min: 230, ideal: 240, max: 280)
         } detail: {
             detail
@@ -141,9 +161,15 @@ struct ContentView: View {
     @ViewBuilder private var detail: some View {
         if !model.connected {
             ContentUnavailableView {
-                Label("No Viper Mini connected", systemImage: "cable.connector")
+                Label("No Razer mouse connected", systemImage: "cable.connector")
             } description: {
-                Text("Plug the mouse in with its cable. It shows up here right away.")
+                Text("Plug in the mouse, or its wireless receiver. It shows up here right away.")
+            }
+        } else if !model.supported {
+            ContentUnavailableView {
+                Label("This device isn't supported yet", systemImage: "questionmark.circle")
+            } description: {
+                Text("\(model.deviceName) isn't in the list of supported mice. Keyboards, headsets and other devices aren't supported yet.")
             }
         } else if !model.loaded {
             VStack(spacing: 12) {
@@ -170,6 +196,7 @@ struct ContentView: View {
                 case .performance: PerformanceSections()
                 case .lighting: LightingSection()
                 case .buttons: ButtonsSection(hovered: $hovered)
+                case .power: PowerSection()
                 case .profiles: ProfilesSection()
                 }
             }
@@ -187,32 +214,71 @@ struct Sidebar: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 10) {
-                MouseView(lighting: model.config.lighting, brightness: model.loaded ? model.config.brightness : 0, highlight: highlight)
+                DeviceImage(info: model.info, lighting: model.loaded ? model.config.lighting : Lighting(effect: .off),
+                            brightness: model.loaded ? model.config.brightness : 0, highlight: highlight)
                     .frame(height: 170)
-                    .opacity(model.connected ? 1 : 0.35)
+                    .opacity(model.connected && model.supported ? 1 : 0.35)
                 VStack(spacing: 3) {
-                    Text("Razer Viper Mini").font(.headline)
+                    if model.found.count > 1 {
+                        Menu {
+                            ForEach(model.found) { f in
+                                Button { model.select(f) } label: {
+                                    if f == model.selected { Label(f.name, systemImage: "checkmark") } else { Text(f.name) }
+                                }
+                            }
+                        } label: { Text(model.deviceName).font(.headline) }
+                            .menuStyle(.borderlessButton).fixedSize()
+                            .help("Choose which mouse to set up")
+                    } else {
+                        Text(model.deviceName).font(.headline).lineLimit(2).multilineTextAlignment(.center)
+                    }
                     HStack(spacing: 5) {
                         Circle().fill(model.connected ? Color.green : Color.secondary).frame(width: 7, height: 7)
-                        Text(model.connected ? (model.loaded ? "Connected · \(String(model.liveDPI)) DPI" : "Connecting…") : "Not connected")
-                            .monospacedDigit()
+                        Text(status).monospacedDigit()
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
+                .padding(.horizontal, 12)
             }
             .padding(.top, 18).padding(.bottom, 14).frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
 
             List(selection: Binding(get: { section }, set: { if let s = $0 { section = s } })) {
-                ForEach(Pane.allCases) { s in
+                ForEach(Pane.list(for: model.info)) { s in
                     Label { Text(s.rawValue) } icon: { s.tile(20) }.tag(s)
                 }
             }
             .listStyle(.sidebar)
 
-            if model.loaded {
+            if model.loaded && !model.firmware.isEmpty {
                 Text("Firmware \(model.firmware)").font(.caption2).foregroundStyle(.tertiary).padding(.bottom, 10)
             }
+        }
+    }
+
+    private var status: String {
+        guard model.connected else { return "Not connected" }
+        guard model.supported else { return "Not supported yet" }
+        guard model.loaded else { return "Connecting…" }
+        var parts = ["\(String(model.liveDPI)) DPI"]
+        if let b = model.extras.battery { parts.append("\(b)%" + (model.extras.charging == true ? " charging" : "")) }
+        return "Connected · " + parts.joined(separator: " · ")
+    }
+}
+
+/// The detailed drawing for the Viper Mini; a simpler lit mouse for other models.
+struct DeviceImage: View {
+    var info: MouseInfo?
+    var lighting: Lighting
+    var brightness: Int
+    var highlight: MouseButton? = nil
+    var animate = true
+
+    var body: some View {
+        if info?.isViperMini ?? true {
+            MouseView(lighting: lighting, brightness: brightness, highlight: highlight, animate: animate)
+        } else {
+            GenericMouseView(lighting: info?.zoneList.isEmpty == false ? lighting : Lighting(effect: .off), brightness: brightness)
         }
     }
 }
@@ -244,7 +310,7 @@ struct ProfileMenu: View {
             TextField("Name", text: $name)
             Button("Save") { model.saveProfile(named: name) }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("Saves DPI, polling rate, lighting and buttons. Using an existing name replaces that profile.") }
+        } message: { Text("Saves DPI, polling rate, lighting and buttons for this mouse. Using an existing name replaces that profile.") }
     }
 }
 
@@ -266,7 +332,7 @@ struct ProfilesSection: View {
             ForEach(model.profiles) { p in
                 let current = p.id == model.currentProfile?.id
                 HStack(spacing: 12) {
-                    MouseView(lighting: p.config.lighting, brightness: p.config.brightness, animate: false)
+                    DeviceImage(info: model.info, lighting: p.config.lighting, brightness: p.config.brightness, animate: false)
                         .frame(width: 22, height: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).fontWeight(current ? .semibold : .regular)
@@ -327,12 +393,12 @@ struct ProfilesSection: View {
         .alert("Reset the mouse to defaults?", isPresented: $resetting) {
             Button("Reset", role: .destructive) { model.apply(Config()) }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("This replaces the DPI, polling rate, lighting and button settings on the mouse. Saved profiles are kept.") }
+        } message: { Text("This replaces the DPI, polling rate, lighting and button settings on the mouse with the app's defaults. Saved profiles are kept.") }
     }
 
     private func export(_ p: Profile) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = p.name + ".vipermini"
+        panel.nameFieldStringValue = p.name + ".mouseprofile"
         panel.allowedContentTypes = [.json]
         panel.allowsOtherFileTypes = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -383,7 +449,7 @@ struct MenuBarMenu: View {
 
     var body: some View {
         if model.connected && model.loaded {
-            Text("Viper Mini · \(String(model.liveDPI)) DPI")
+            Text("\(model.info?.shortName ?? model.deviceName) · \(String(model.liveDPI)) DPI")
             Divider()
             SwiftUI.Section("DPI") {
                 ForEach(model.config.stages.dpi.indices, id: \.self) { i in
@@ -394,8 +460,10 @@ struct MenuBarMenu: View {
                     }))
                 }
             }
-            Picker("Polling Rate", selection: Binding(get: { model.config.poll }, set: model.setPoll)) {
-                ForEach([125, 500, 1000], id: \.self) { Text("\(String($0)) Hz").tag($0) }
+            if let rates = model.info?.pollRates, !rates.isEmpty {
+                Picker("Polling Rate", selection: Binding(get: { model.config.poll }, set: model.setPoll)) {
+                    ForEach(rates, id: \.self) { Text("\(String($0)) Hz").tag($0) }
+                }
             }
             if !model.profiles.isEmpty {
                 Picker("Profile", selection: Binding(get: { model.currentProfile?.id }, set: { id in
@@ -405,7 +473,7 @@ struct MenuBarMenu: View {
                 }
             }
         } else {
-            Text(model.connected ? "Viper Mini · connecting…" : "Viper Mini not connected")
+            Text(model.connected ? "\(model.deviceName) · \(model.supported ? "connecting…" : "not supported")" : "No Razer mouse connected")
         }
         Divider()
         Button("Open Viper Mini…") { openWindow(id: "main"); NSApp.activate() }.keyboardShortcut("o")
@@ -418,6 +486,6 @@ struct MenuBarMenu: View {
 extension Profile {
     var summary: String {
         let dpi = config.stages.dpi.map { String($0) }.joined(separator: " / ")
-        return "\(dpi) DPI · \(String(config.poll)) Hz · \(config.lighting.effect.rawValue)"
+        return "\(dpi) DPI · \(String(config.poll)) Hz" + (MouseInfo.find(UInt16(model))?.zoneList.isEmpty == false ? " · \(config.lighting.effect.rawValue)" : "")
     }
 }

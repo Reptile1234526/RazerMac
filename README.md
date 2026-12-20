@@ -1,12 +1,18 @@
-# Viper Mini for Mac
+# Mouse settings for Razer mice on Mac
 
-Settings app for the wired Razer Viper Mini (USB 1532:008A): DPI stages, polling rate, lighting and button remapping.
+A Mac app for Razer mice: DPI stages, polling rate, lighting for every lit area, battery and sleep settings,
+scroll wheel modes, profiles, a menu bar icon and an on-screen DPI indicator.
 
-Version 2.0 adds a System Settings-style window, an on-screen DPI indicator when you press the DPI button, a menu bar icon for quick switching, a Profiles page (rename, duplicate, import, export), and a Settings window (⌘,) with Open at login.
-Everything is written to the mouse, so the app does not need to stay open.
-Profiles are saved copies of all settings, kept on the Mac and written to the mouse when you pick one.
+It runs OpenRazer's own driver code (see `Sources/COpenRazer`), so it knows the 121 mice OpenRazer supports,
+wired and wireless through their USB receiver. Settings are written to the mouse, so the app does not need to stay open.
 
-- Build: `./build.sh` (needs only the Xcode Command Line Tools)
-- Test on the real mouse: `"Viper Mini.app/Contents/MacOS/ViperMini" --selftest` (quit the app first; it restores your settings)
+- Tested on real hardware: Razer Viper Mini (including button remapping, which only it has so far).
+- Other mice: settings come straight from OpenRazer's driver and should work, but haven't been tried on the real device yet.
+- Not supported yet: keyboards, headsets, mouse mats and Bluetooth connections.
 
-Not affiliated with Razer. Protocol details come from the OpenRazer project and from reading the mouse's own replies.
+Build: `./build.sh` (needs only the Xcode Command Line Tools).
+Check a mouse without changing anything: `"Viper Mini.app/Contents/MacOS/ViperMini" --probe`.
+Test every setting on the real mouse: `... --selftest` (quit the app first; it puts your settings back).
+
+License: GPL-2.0-or-later (see LICENSE), because it includes OpenRazer's code.
+Not affiliated with or endorsed by Razer. Razer is a trademark of Razer Inc.

@@ -4,6 +4,9 @@ struct Profile: Codable, Identifiable {
     var id = UUID()
     var name: String
     var config: Config
+    var pid: Int? // the model it was saved for; profiles from version 1 and 2 are Viper Mini ones
+
+    var model: Int { pid ?? 0x008A }
 }
 
 @MainActor
@@ -13,7 +16,18 @@ final class Model: ObservableObject {
     @Published var error: String?
     @Published var firmware = ""
     @Published var config = Config()
-    @Published private(set) var profiles: [Profile] = []
+    @Published var extras = Extras()
+    @Published private(set) var allProfiles: [Profile] = []
+    /// Every Razer device plugged in, and the one this window shows.
+    @Published private(set) var found: [Found] = []
+    @Published private(set) var selected: Found?
+    private var device: Device?
+
+    var info: MouseInfo? { selected?.info }
+    var deviceName: String { selected?.name ?? "No mouse" }
+    /// Profiles saved for the mouse being shown.
+    var profiles: [Profile] { allProfiles.filter { $0.model == Int(selected?.pid ?? 0x008A) } }
+    var supported: Bool { info != nil }
 
     /// The DPI the mouse is using right now.
     var liveDPI: Int { config.stages.dpi.indices.contains(config.stages.active) ? config.stages.dpi[config.stages.active] : 0 }
@@ -26,7 +40,7 @@ final class Model: ObservableObject {
 
     init() {
         if let d = UserDefaults.standard.data(forKey: "profiles"),
-           let p = try? JSONDecoder().decode([Profile].self, from: d) { profiles = p }
+           let p = try? JSONDecoder().decode([Profile].self, from: d) { allProfiles = p }
         tick()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -37,16 +51,57 @@ final class Model: ObservableObject {
         await withCheckedContinuation { c in queue.async { c.resume(returning: Result(catching: work)) } }
     }
 
+    /// Picks another plugged-in mouse.
+    func select(_ f: Found) {
+        guard f != selected else { return }
+        pending.values.forEach { $0.cancel() }
+        pending = [:]
+        selected = f
+        UserDefaults.standard.set(Int(f.pid), forKey: "lastPid")
+        open()
+    }
+
+    private func open() {
+        let f = selected
+        loaded = false; error = nil; extras = Extras(); firmware = ""
+        edits += 1
+        inFlight += 1
+        Task {
+            let r = await onQueue { () -> Device? in
+                guard let f, let info = f.info else { return nil }
+                return Device(pid: f.pid, id: f.id, info: info)
+            }
+            inFlight -= 1
+            guard f == selected else { return }
+            device = (try? r.get()) ?? nil
+            if device != nil { reload() } else if f?.info != nil { error = "Could not open the mouse." }
+        }
+    }
+
     /// Notices plugging and unplugging, and follows the DPI button on the mouse.
     private func tick() {
         guard inFlight == 0, pending.isEmpty else { return }
-        guard Mouse.isConnected else { connected = false; loaded = false; return }
-        if !connected || !loaded { connected = true; reload(); return }
+        let now = Found.scan()
+        if now != found { found = now }
+        if let s = selected, now.contains(s) {
+            connected = true
+        } else {
+            // Prefer the mouse used last time, then any supported one.
+            let last = UserDefaults.standard.integer(forKey: "lastPid")
+            let pick = now.first { Int($0.pid) == last && $0.info != nil } ?? now.first { $0.info != nil } ?? now.first
+            device = nil
+            selected = pick
+            connected = pick != nil
+            loaded = false
+            if pick != nil { open() }
+            return
+        }
+        guard let device, loaded else { return }
         // In the background it keeps following the DPI button only for the on-screen indicator.
         guard NSApp?.isActive == true || Pref.flag(Pref.dpiHUD) else { return }
         let seen = edits
         Task {
-            let r = await onQueue { (try Mouse.stages(), try Mouse.liveDPI()) }
+            let r = await onQueue { (try Mouse.stages(device), try Mouse.liveDPI(device)) }
             guard seen == edits, case .success((var s, let live)) = r else { return }
             if s.dpi[s.active] != live, let i = s.dpi.firstIndex(of: live) { s.active = i }
             let pressed = s.dpi == config.stages.dpi && s.active != config.stages.active // the DPI button on the mouse
@@ -55,17 +110,29 @@ final class Model: ObservableObject {
         }
     }
 
+    /// The lighting a mouse can't report is remembered per model.
+    private var rememberKey: String { "config.\(selected?.pid ?? 0)" }
+    private func remember() {
+        if let d = try? JSONEncoder().encode(config) { UserDefaults.standard.set(d, forKey: rememberKey) }
+    }
+    private var remembered: Config? {
+        UserDefaults.standard.data(forKey: rememberKey).flatMap { try? JSONDecoder().decode(Config.self, from: $0) }
+    }
+
     func reload() {
+        guard let device else { return }
         let seen = edits
+        let saved = remembered
         inFlight += 1
         Task {
-            let r = await onQueue { (try Mouse.firmware(), try Mouse.config()) }
+            let r = await onQueue { (try? Mouse.firmware(device), try Mouse.config(device, remembered: saved), Mouse.extras(device)) }
             inFlight -= 1
-            guard seen == edits else { return }
+            guard seen == edits, device === self.device else { return }
             switch r {
-            case .success(let (f, c)):
-                firmware = f
+            case .success(let (f, c, e)):
+                firmware = f ?? ""
                 config = c
+                extras = e
                 if !loaded { error = nil }
                 loaded = true
             case .failure(let e): error = e.localizedDescription
@@ -74,7 +141,8 @@ final class Model: ObservableObject {
     }
 
     /// Writes after a short pause, so dragging a slider saves once instead of hundreds of times.
-    private func write(_ key: String, delay: Double = 0, _ work: @escaping () throws -> Void) {
+    private func write(_ key: String, delay: Double = 0, _ work: @escaping (Device) throws -> Void) {
+        guard let device else { return }
         edits += 1
         pending[key]?.cancel()
         pending[key] = Task {
@@ -82,35 +150,44 @@ final class Model: ObservableObject {
             if Task.isCancelled { return }
             pending[key] = nil
             inFlight += 1
-            let r = await onQueue(work)
+            let r = await onQueue { try work(device) }
             inFlight -= 1
             switch r {
-            case .success: error = nil
+            case .success: error = nil; remember()
             case .failure(let e):
                 error = e.localizedDescription
-                if pending.isEmpty, Mouse.isConnected { reload() }
+                if pending.isEmpty, self.device === device { reload() }
             }
         }
     }
 
-    func setPoll(_ hz: Int) { config.poll = hz; write("poll") { try Mouse.setPollRate(hz) } }
+    func setPoll(_ hz: Int) { config.poll = hz; write("poll") { try Mouse.setPollRate($0, hz) } }
 
-    func setStages(_ s: Stages) { config.stages = s; write("dpi", delay: 0.25) { try Mouse.setStages(s) } }
+    func setStages(_ s: Stages) { config.stages = s; write("dpi", delay: 0.25) { try Mouse.setStages($0, s) } }
 
-    func setBrightness(_ v: Int) {
-        config.brightness = v
-        write("brightness", delay: 0.2) { try Mouse.setBrightness(v) }
+    func lighting(_ z: Zone) -> Lighting { config.light(z, main: info?.mainZone) }
+    func brightness(_ z: Zone) -> Int { config.bright(z, main: info?.mainZone) }
+
+    func setBrightness(_ v: Int, zone z: Zone) {
+        if z == info?.mainZone { config.brightness = v } else { config.zoneBrightness[z] = v }
+        write("brightness.\(z.rawValue)", delay: 0.2) { try Mouse.setBrightness($0, z, v) }
     }
 
-    func setLighting(_ l: Lighting) {
-        config.lighting = l
-        write("lighting", delay: 0.2) { try Mouse.setLighting(l) }
+    func setLighting(_ l: Lighting, zone z: Zone) {
+        if z == info?.mainZone { config.lighting = l } else { config.zones[z] = l }
+        write("lighting.\(z.rawValue)", delay: 0.2) { try Mouse.setLighting($0, z, l) }
     }
 
     func setAction(_ a: Action, for b: MouseButton) {
         config.actions[b] = a
-        write("button\(b.rawValue)") { try Mouse.setAction(a, for: b) }
+        write("button\(b.rawValue)") { try Mouse.setAction($0, a, for: b) }
     }
+
+    func setIdle(minutes: Int) { extras.idleMinutes = minutes; write("idle", delay: 0.3) { try Mouse.setIdle($0, minutes: minutes) } }
+    func setLowBattery(percent: Int) { extras.lowBattery = percent; write("low", delay: 0.3) { try Mouse.setLowBattery($0, percent: percent) } }
+    func setFreeSpin(_ on: Bool) { extras.freeSpin = on; write("spin") { try Mouse.setFreeSpin($0, on) } }
+    func setScrollAcceleration(_ on: Bool) { extras.scrollAcceleration = on; write("accel") { try Mouse.setScrollAcceleration($0, on) } }
+    func setSmartReel(_ on: Bool) { extras.smartReel = on; write("reel") { try Mouse.setSmartReel($0, on) } }
 
     // MARK: Profiles
 
@@ -127,37 +204,38 @@ final class Model: ObservableObject {
         pending.values.forEach { $0.cancel() }
         pending = [:]
         config = c
-        write("all") { try Mouse.apply(c) }
+        write("all") { try Mouse.apply($0, c) }
     }
 
     /// Saves the current settings. An existing profile with the same name is updated.
     func saveProfile(named raw: String) {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        if let i = profiles.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
-            profiles[i].config = config
+        if let p = profiles.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }),
+           let i = allProfiles.firstIndex(where: { $0.id == p.id }) {
+            allProfiles[i].config = config
         } else {
-            profiles.append(Profile(name: name, config: config))
+            allProfiles.append(Profile(name: name, config: config, pid: Int(selected?.pid ?? 0x008A)))
         }
         store()
     }
 
     func update(_ p: Profile) {
-        guard let i = profiles.firstIndex(where: { $0.id == p.id }) else { return }
-        profiles[i].config = config
+        guard let i = allProfiles.firstIndex(where: { $0.id == p.id }) else { return }
+        allProfiles[i].config = config
         store()
     }
 
     func rename(_ p: Profile, to raw: String) {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, let i = profiles.firstIndex(where: { $0.id == p.id }) else { return }
-        profiles[i].name = unique(name, except: p.id)
+        guard !name.isEmpty, let i = allProfiles.firstIndex(where: { $0.id == p.id }) else { return }
+        allProfiles[i].name = unique(name, except: p.id)
         store()
     }
 
     func duplicate(_ p: Profile) {
-        guard let i = profiles.firstIndex(where: { $0.id == p.id }) else { return }
-        profiles.insert(Profile(name: unique(p.name + " copy"), config: p.config), at: i + 1)
+        guard let i = allProfiles.firstIndex(where: { $0.id == p.id }) else { return }
+        allProfiles.insert(Profile(name: unique(p.name + " copy"), config: p.config, pid: p.pid), at: i + 1)
         store()
     }
 
@@ -172,9 +250,13 @@ final class Model: ObservableObject {
             var p = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: url))
             p.id = UUID()
             p.name = unique(p.name)
-            profiles.append(p)
+            if p.model != Int(selected?.pid ?? 0x008A) {
+                let other = MouseInfo.find(UInt16(p.model))?.name ?? "another mouse"
+                self.error = "“\(p.name)” was saved for \(other). It's in the list for that mouse."
+            }
+            allProfiles.append(p)
             store()
-        } catch { self.error = "“\(url.lastPathComponent)” is not a Viper Mini profile." }
+        } catch { self.error = "“\(url.lastPathComponent)” is not a mouse profile." }
     }
 
     /// A name no other profile has: "Gaming", then "Gaming 2", "Gaming 3"…
@@ -187,11 +269,11 @@ final class Model: ObservableObject {
     }
 
     func delete(_ p: Profile) {
-        profiles.removeAll { $0.id == p.id }
+        allProfiles.removeAll { $0.id == p.id }
         store()
     }
 
     private func store() {
-        if let d = try? JSONEncoder().encode(profiles) { UserDefaults.standard.set(d, forKey: "profiles") }
+        if let d = try? JSONEncoder().encode(allProfiles) { UserDefaults.standard.set(d, forKey: "profiles") }
     }
 }
