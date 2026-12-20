@@ -15,6 +15,9 @@ final class Model: ObservableObject {
     @Published var config = Config()
     @Published private(set) var profiles: [Profile] = []
 
+    /// The DPI the mouse is using right now.
+    var liveDPI: Int { config.stages.dpi.indices.contains(config.stages.active) ? config.stages.dpi[config.stages.active] : 0 }
+
     private let queue = DispatchQueue(label: "mouse")
     private var pending: [String: Task<Void, Never>] = [:]
     private var edits = 0      // bumped on every change, so a stale read never overwrites it
@@ -39,13 +42,16 @@ final class Model: ObservableObject {
         guard inFlight == 0, pending.isEmpty else { return }
         guard Mouse.isConnected else { connected = false; loaded = false; return }
         if !connected || !loaded { connected = true; reload(); return }
-        guard NSApp?.isActive == true else { return }
+        // In the background it keeps following the DPI button only for the on-screen indicator.
+        guard NSApp?.isActive == true || Pref.flag(Pref.dpiHUD) else { return }
         let seen = edits
         Task {
             let r = await onQueue { (try Mouse.stages(), try Mouse.liveDPI()) }
             guard seen == edits, case .success((var s, let live)) = r else { return }
             if s.dpi[s.active] != live, let i = s.dpi.firstIndex(of: live) { s.active = i }
+            let pressed = s.dpi == config.stages.dpi && s.active != config.stages.active // the DPI button on the mouse
             if s != config.stages { config.stages = s }
+            if pressed, Pref.flag(Pref.dpiHUD) { DPIIndicator.shared.show(dpi: s.dpi[s.active], stage: s.active, of: s.dpi.count) }
         }
     }
 
@@ -134,6 +140,50 @@ final class Model: ObservableObject {
             profiles.append(Profile(name: name, config: config))
         }
         store()
+    }
+
+    func update(_ p: Profile) {
+        guard let i = profiles.firstIndex(where: { $0.id == p.id }) else { return }
+        profiles[i].config = config
+        store()
+    }
+
+    func rename(_ p: Profile, to raw: String) {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let i = profiles.firstIndex(where: { $0.id == p.id }) else { return }
+        profiles[i].name = unique(name, except: p.id)
+        store()
+    }
+
+    func duplicate(_ p: Profile) {
+        guard let i = profiles.firstIndex(where: { $0.id == p.id }) else { return }
+        profiles.insert(Profile(name: unique(p.name + " copy"), config: p.config), at: i + 1)
+        store()
+    }
+
+    func export(_ p: Profile, to url: URL) {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        do { try enc.encode(p).write(to: url, options: .atomic) } catch { self.error = "Could not save the profile: \(error.localizedDescription)" }
+    }
+
+    func importProfile(from url: URL) {
+        do {
+            var p = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: url))
+            p.id = UUID()
+            p.name = unique(p.name)
+            profiles.append(p)
+            store()
+        } catch { self.error = "“\(url.lastPathComponent)” is not a Viper Mini profile." }
+    }
+
+    /// A name no other profile has: "Gaming", then "Gaming 2", "Gaming 3"…
+    private func unique(_ name: String, except id: UUID? = nil) -> String {
+        let taken = Set(profiles.filter { $0.id != id }.map { $0.name.lowercased() })
+        if !taken.contains(name.lowercased()) { return name }
+        var n = 2
+        while taken.contains("\(name) \(n)".lowercased()) { n += 1 }
+        return "\(name) \(n)"
     }
 
     func delete(_ p: Profile) {

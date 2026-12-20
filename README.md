@@ -1,6 +1,8 @@
 # Viper Mini for Mac
 
 Settings app for the wired Razer Viper Mini (USB 1532:008A): DPI stages, polling rate, lighting and button remapping.
+
+Version 2.0 adds a System Settings-style window, an on-screen DPI indicator when you press the DPI button, a menu bar icon for quick switching, a Profiles page (rename, duplicate, import, export), and a Settings window (⌘,) with Open at login.
 Everything is written to the mouse, so the app does not need to stay open.
 Profiles are saved copies of all settings, kept on the Mac and written to the mouse when you pick one.
 

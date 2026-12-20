@@ -1,8 +1,11 @@
 import SwiftUI
+import ServiceManagement
 
 /// Newer SDKs turn `@State` into a macro that needs full Xcode. Naming the property
 /// wrapper through an alias keeps this building with the Command Line Tools alone.
 typealias ViewState<Value> = SwiftUI.State<Value>
+
+let appVersion = "2.0"
 
 @main
 enum Main {
@@ -10,8 +13,7 @@ enum Main {
         if CommandLine.arguments.contains("--selftest") { exit(runSelfTest()) }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             let a = CommandLine.arguments
-            let tab = i + 2 < a.count ? Tab(rawValue: a[i + 2]) : nil
-            exit(MainActor.assumeIsolated { runSnapshot(to: a[i + 1], tab: tab ?? .performance) })
+            exit(MainActor.assumeIsolated { runSnapshot(to: a[i + 1], what: i + 2 < a.count ? a[i + 2] : "Performance") })
         }
         if let i = CommandLine.arguments.firstIndex(of: "--icon"), i + 1 < CommandLine.arguments.count {
             let path = CommandLine.arguments[i + 1]
@@ -21,105 +23,302 @@ enum Main {
     }
 }
 
+/// Settings kept on this Mac (UserDefaults keys).
+enum Pref {
+    static let menuBar = "menuBar"   // show the menu bar icon; the app keeps running when its window closes
+    static let dpiHUD = "dpiHUD"     // show the DPI on screen when the mouse's DPI button is pressed
+    static let section = "section"   // the section last open in the window
+    static func flag(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+    /// With the menu bar icon on, closing the window leaves the app running there (and out of the Dock).
+    func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { !Pref.flag(Pref.menuBar) }
 }
 
 struct ViperMiniApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = Model()
+    @AppStorage(Pref.menuBar) private var menuBar = true
+    @AppStorage(Pref.section) private var section = Pane.performance
+
     var body: some Scene {
         Window("Viper Mini", id: "main") {
-            ContentView().environmentObject(model).frame(width: 740, height: 500)
+            ContentView().environmentObject(model)
+                .frame(minWidth: 780, idealWidth: 820, minHeight: 540, idealHeight: 580)
         }
-        .windowResizability(.contentSize)
+        .defaultSize(width: 820, height: 580)
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Viper Mini") { showAbout() }
+            }
+            CommandGroup(before: .sidebar) {
+                ForEach(Array(Pane.allCases.enumerated()), id: \.1) { i, s in
+                    Button(s.rawValue) { section = s }.keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
+                }
+                Divider()
+            }
+        }
+
+        Settings { SettingsView() }
+
+        MenuBarExtra("Viper Mini", systemImage: "computermouse.fill", isInserted: $menuBar) {
+            MenuBarMenu().environmentObject(model)
+        }
     }
 }
 
-enum Tab: String, CaseIterable, Identifiable {
-    case performance = "Performance", lighting = "Lighting", buttons = "Buttons"
+func showAbout() {
+    NSApp.activate()
+    NSApp.orderFrontStandardAboutPanel(options: [
+        .applicationName: "Viper Mini",
+        .applicationVersion: appVersion,
+        .version: "",
+        .credits: NSAttributedString(string: "Settings for the wired Razer Viper Mini: DPI, polling rate, lighting and buttons.\nNot affiliated with Razer.",
+                                     attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
+    ])
+}
+
+enum Pane: String, CaseIterable, Identifiable {
+    case performance = "Performance", lighting = "Lighting", buttons = "Buttons", profiles = "Profiles"
     var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .performance: return "gauge.with.dots.needle.67percent"
+        case .lighting: return "lightbulb.max"
+        case .buttons: return "computermouse"
+        case .profiles: return "square.stack"
+        }
+    }
+    var tint: Color {
+        switch self {
+        case .performance: return .blue
+        case .lighting: return .pink
+        case .buttons: return .indigo
+        case .profiles: return .teal
+        }
+    }
+    /// The colored icon tile System Settings uses for its sections.
+    func tile(_ size: CGFloat) -> some View {
+        Image(systemName: icon).font(.system(size: size * 0.52, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(tint.gradient, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+    }
+    var subtitle: String {
+        switch self {
+        case .performance: return "Sensitivity and how often the mouse reports to the Mac."
+        case .lighting: return "The light under the logo. Saved on the mouse, so it stays the same on any computer."
+        case .buttons: return "What each button does. Saved on the mouse."
+        case .profiles: return "Saved sets of all settings. Picking one writes it to the mouse."
+        }
+    }
 }
 
 struct ContentView: View {
     @EnvironmentObject var model: Model
-    @ViewState var tab = Tab.performance
+    @AppStorage(Pref.section) private var section = Pane.performance
+    @AppStorage(Pref.menuBar) private var menuBar = true
     @ViewState private var hovered: MouseButton?
 
     var body: some View {
+        NavigationSplitView {
+            Sidebar(section: $section, highlight: section == .buttons ? hovered : nil)
+                .navigationSplitViewColumnWidth(min: 230, ideal: 240, max: 280)
+        } detail: {
+            detail
+                .navigationTitle(section.rawValue)
+                .navigationSubtitle(model.connected && model.loaded ? "\(String(model.liveDPI)) DPI · \(String(model.config.poll)) Hz" : "")
+                .toolbar {
+                    if model.loaded {
+                        ToolbarItem(placement: .primaryAction) { ProfileMenu { section = .profiles } }
+                    }
+                }
+        }
+        .onAppear { NSApp.setActivationPolicy(.regular) }
+        .onDisappear { if menuBar { NSApp.setActivationPolicy(.accessory) } }
+    }
+
+    @ViewBuilder private var detail: some View {
         if !model.connected {
-            ContentUnavailableView("No Viper Mini found", systemImage: "computermouse",
-                                   description: Text("Plug the mouse in and it will show up here."))
+            ContentUnavailableView {
+                Label("No Viper Mini connected", systemImage: "cable.connector")
+            } description: {
+                Text("Plug the mouse in with its cable. It shows up here right away.")
+            }
         } else if !model.loaded {
             VStack(spacing: 12) {
                 ProgressView()
-                if let e = model.error { Text(e).foregroundStyle(.secondary) }
+                Text(model.error ?? "Reading the mouse…").foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            HStack(spacing: 0) {
-                VStack(spacing: 14) {
-                    ProfileMenu()
-                    MouseView(lighting: model.config.lighting, brightness: model.config.brightness,
-                              highlight: tab == .buttons ? hovered : nil)
-                        .frame(height: 300).frame(maxHeight: .infinity)
-                    Text("\(String(model.config.stages.dpi[model.config.stages.active])) DPI · \(String(model.config.poll)) Hz")
-                        .font(.headline).monospacedDigit()
-                    Text("Firmware \(model.firmware)").font(.caption).foregroundStyle(.secondary)
-                }
-                .padding(20).frame(width: 240)
-                Divider()
-                VStack(spacing: 0) {
-                    Picker("Section", selection: $tab) { ForEach(Tab.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented).labelsHidden().padding([.horizontal, .top], 20)
-                    if let e = model.error {
-                        Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                            .font(.callout).padding(.top, 10)
-                    }
-                    Form {
-                        switch tab {
-                        case .performance: PerformanceSections()
-                        case .lighting: LightingSection()
-                        case .buttons: ButtonsSection(hovered: $hovered)
+            Form {
+                SwiftUI.Section {
+                    HStack(spacing: 14) {
+                        section.tile(42)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(section.rawValue).font(.title3.weight(.semibold))
+                            Text(section.subtitle).font(.callout).foregroundStyle(.secondary)
                         }
-                    }.formStyle(.grouped).scrollContentBackground(.hidden)
+                    }
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                }
+                if let e = model.error {
+                    SwiftUI.Section { Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                }
+                switch section {
+                case .performance: PerformanceSections()
+                case .lighting: LightingSection()
+                case .buttons: ButtonsSection(hovered: $hovered)
+                case .profiles: ProfilesSection()
                 }
             }
-            .background(Color(nsColor: .windowBackgroundColor))
+            .formStyle(.grouped)
         }
     }
 }
 
-struct ProfileMenu: View {
+/// The device panel and the section list, like the sidebar in System Settings.
+struct Sidebar: View {
     @EnvironmentObject var model: Model
-    @ViewState private var naming = false
-    @ViewState private var name = ""
-    @ViewState private var deleting: Profile?
-    @ViewState private var resetting = false
+    @Binding var section: Pane
+    var highlight: MouseButton?
 
     var body: some View {
-        Menu(model.currentProfile?.name ?? "Unsaved settings") {
+        VStack(spacing: 0) {
+            VStack(spacing: 10) {
+                MouseView(lighting: model.config.lighting, brightness: model.loaded ? model.config.brightness : 0, highlight: highlight)
+                    .frame(height: 170)
+                    .opacity(model.connected ? 1 : 0.35)
+                VStack(spacing: 3) {
+                    Text("Razer Viper Mini").font(.headline)
+                    HStack(spacing: 5) {
+                        Circle().fill(model.connected ? Color.green : Color.secondary).frame(width: 7, height: 7)
+                        Text(model.connected ? (model.loaded ? "Connected · \(String(model.liveDPI)) DPI" : "Connecting…") : "Not connected")
+                            .monospacedDigit()
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 18).padding(.bottom, 14).frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+
+            List(selection: Binding(get: { section }, set: { if let s = $0 { section = s } })) {
+                ForEach(Pane.allCases) { s in
+                    Label { Text(s.rawValue) } icon: { s.tile(20) }.tag(s)
+                }
+            }
+            .listStyle(.sidebar)
+
+            if model.loaded {
+                Text("Firmware \(model.firmware)").font(.caption2).foregroundStyle(.tertiary).padding(.bottom, 10)
+            }
+        }
+    }
+}
+
+/// The profile picker in the toolbar.
+struct ProfileMenu: View {
+    @EnvironmentObject var model: Model
+    var manage: () -> Void
+    @ViewState private var naming = false
+    @ViewState private var name = ""
+
+    var body: some View {
+        Menu {
             ForEach(model.profiles) { p in
                 Button { model.apply(p.config) } label: {
                     if p.id == model.currentProfile?.id { Label(p.name, systemImage: "checkmark") } else { Text(p.name) }
                 }
             }
             if !model.profiles.isEmpty { Divider() }
-            Button("Save as profile…") { name = ""; naming = true }
-            if !model.profiles.isEmpty {
-                Menu("Update with current settings") {
-                    ForEach(model.profiles) { p in Button(p.name) { model.saveProfile(named: p.name) } }
-                }
-                Menu("Delete") { ForEach(model.profiles) { p in Button(p.name) { deleting = p } } }
-            }
-            Divider()
-            Button("Reset mouse to defaults…") { resetting = true }
+            Button("Save as Profile…") { name = ""; naming = true }
+            Button("Manage Profiles…", action: manage)
+        } label: {
+            Label(model.currentProfile?.name ?? "Unsaved settings", systemImage: "square.stack")
+                .labelStyle(.titleAndIcon)
         }
+        .help("Profile")
         .accessibilityLabel("Profile")
         .alert("Save as profile", isPresented: $naming) {
             TextField("Name", text: $name)
             Button("Save") { model.saveProfile(named: name) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Saves DPI, polling rate, lighting and buttons. Using an existing name replaces that profile.") }
+    }
+}
+
+struct ProfilesSection: View {
+    @EnvironmentObject var model: Model
+    @ViewState private var naming = false
+    @ViewState private var name = ""
+    @ViewState private var renaming: Profile?
+    @ViewState private var newName = ""
+    @ViewState private var deleting: Profile?
+    @ViewState private var resetting = false
+
+    var body: some View {
+        SwiftUI.Section("Saved profiles") {
+            if model.profiles.isEmpty {
+                Text("No profiles yet. Save your current settings to switch back to them in one click.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(model.profiles) { p in
+                let current = p.id == model.currentProfile?.id
+                HStack(spacing: 12) {
+                    MouseView(lighting: p.config.lighting, brightness: p.config.brightness, animate: false)
+                        .frame(width: 22, height: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(p.name).fontWeight(current ? .semibold : .regular)
+                        Text(p.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer()
+                    if current {
+                        Label("In use", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon).font(.callout)
+                    } else {
+                        Button("Use") { model.apply(p.config) }
+                    }
+                    Menu {
+                        Button("Rename…") { newName = p.name; renaming = p }
+                        Button("Update with Current Settings") { model.update(p) }
+                        Button("Duplicate") { model.duplicate(p) }
+                        Button("Export…") { export(p) }
+                        Divider()
+                        Button("Delete…", role: .destructive) { deleting = p }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        .accessibilityLabel("More for \(p.name)")
+                }
+                .contextMenu {
+                    Button("Rename…") { newName = p.name; renaming = p }
+                    Button("Duplicate") { model.duplicate(p) }
+                    Button("Export…") { export(p) }
+                    Divider()
+                    Button("Delete…", role: .destructive) { deleting = p }
+                }
+            }
+        }
+        SwiftUI.Section {
+            HStack {
+                Button("Save Current Settings…") { name = ""; naming = true }
+                Button("Import…", action: importProfile)
+                Spacer()
+                Button("Reset Mouse to Defaults…", role: .destructive) { resetting = true }
+            }
+        } footer: {
+            Text("Profiles are kept on this Mac. Exported profiles are small files you can share or back up.")
+                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .alert("Save as profile", isPresented: $naming) {
+            TextField("Name", text: $name)
+            Button("Save") { model.saveProfile(named: name) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Using an existing name replaces that profile.") }
+        .alert("Rename profile", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { p in
+            TextField("Name", text: $newName)
+            Button("Rename") { model.rename(p, to: newName) }
+            Button("Cancel", role: .cancel) {}
+        }
         .alert("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                presenting: deleting) { p in
             Button("Delete", role: .destructive) { model.delete(p) }
@@ -130,229 +329,95 @@ struct ProfileMenu: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("This replaces the DPI, polling rate, lighting and button settings on the mouse. Saved profiles are kept.") }
     }
+
+    private func export(_ p: Profile) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = p.name + ".vipermini"
+        panel.allowedContentTypes = [.json]
+        panel.allowsOtherFileTypes = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        model.export(p, to: url)
+    }
+
+    private func importProfile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json, .data]
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls { model.importProfile(from: url) }
+    }
 }
 
-struct PerformanceSections: View {
-    @EnvironmentObject var model: Model
+struct SettingsView: View {
+    @AppStorage(Pref.menuBar) private var menuBar = true
+    @AppStorage(Pref.dpiHUD) private var hud = true
+    @ViewState private var login = SMAppService.mainApp.status == .enabled
+    @ViewState private var loginError: String?
+
     var body: some View {
-        Section {
-            ForEach(model.config.stages.dpi.indices, id: \.self) { StageRow(index: $0) }
-            if model.config.stages.dpi.count < 5 {
-                Button("Add stage", systemImage: "plus") {
-                    var s = model.config.stages
-                    s.dpi.append(min((s.dpi.last ?? 800) + 400, 8500))
-                    model.setStages(s)
+        Form {
+            SwiftUI.Section {
+                Toggle("Show in menu bar", isOn: $menuBar)
+                Toggle("Show the DPI on screen when you press the DPI button", isOn: $hud)
+                Toggle("Open at login", isOn: Binding(get: { login }, set: { on in
+                    do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }; loginError = nil }
+                    catch { loginError = error.localizedDescription }
+                    login = SMAppService.mainApp.status == .enabled
+                }))
+            } footer: {
+                Text(loginError ?? "With the menu bar icon on, closing the window keeps Viper Mini running there, so the DPI indicator keeps working.")
+                    .font(.footnote).foregroundStyle(loginError == nil ? Color.secondary : Color.red).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The menu under the menu bar icon: quick switches without opening the window.
+struct MenuBarMenu: View {
+    @EnvironmentObject var model: Model
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        if model.connected && model.loaded {
+            Text("Viper Mini · \(String(model.liveDPI)) DPI")
+            Divider()
+            SwiftUI.Section("DPI") {
+                ForEach(model.config.stages.dpi.indices, id: \.self) { i in
+                    Toggle("\(String(model.config.stages.dpi[i])) DPI", isOn: Binding(get: { model.config.stages.active == i }, set: { _ in
+                        var s = model.config.stages
+                        s.active = i
+                        model.setStages(s)
+                    }))
                 }
             }
-        } header: { Text("DPI stages") } footer: {
-            Text("The DPI button on the mouse steps through these.")
-                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        Section {
-            Picker("Polling rate", selection: Binding(get: { model.config.poll }, set: model.setPoll)) {
+            Picker("Polling Rate", selection: Binding(get: { model.config.poll }, set: model.setPoll)) {
                 ForEach([125, 500, 1000], id: \.self) { Text("\(String($0)) Hz").tag($0) }
-            }.pickerStyle(.segmented)
-            LabeledContent("Pointer speed and acceleration") {
-                Button("Open Mac settings") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Mouse-Settings.extension")!)
+            }
+            if !model.profiles.isEmpty {
+                Picker("Profile", selection: Binding(get: { model.currentProfile?.id }, set: { id in
+                    if let p = model.profiles.first(where: { $0.id == id }) { model.apply(p.config) }
+                })) {
+                    ForEach(model.profiles) { Text($0.name).tag(Optional($0.id)) }
                 }
             }
+        } else {
+            Text(model.connected ? "Viper Mini · connecting…" : "Viper Mini not connected")
         }
+        Divider()
+        Button("Open Viper Mini…") { openWindow(id: "main"); NSApp.activate() }.keyboardShortcut("o")
+        SettingsLink { Text("Settings…") }.keyboardShortcut(",")
+        Divider()
+        Button("Quit Viper Mini") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 
-struct StageRow: View {
-    @EnvironmentObject var model: Model
-    let index: Int
-    @ViewState private var text = ""
-    @FocusState private var editing: Bool
-
-    private var value: Int { index < model.config.stages.dpi.count ? model.config.stages.dpi[index] : 800 }
-
-    private func set(_ v: Int) {
-        guard index < model.config.stages.dpi.count else { return }
-        var s = model.config.stages
-        s.dpi[index] = min(max(v, Mouse.dpiRange.lowerBound), Mouse.dpiRange.upperBound)
-        if s != model.config.stages { model.setStages(s) }
-    }
-
-    private func commit() {
-        if let v = Int(text) { set(v) }
-        text = String(value)
-    }
-
-    var body: some View {
-        let active = model.config.stages.active == index
-        HStack(spacing: 10) {
-            Button {
-                var s = model.config.stages
-                s.active = index
-                model.setStages(s)
-            } label: {
-                Image(systemName: active ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(active ? Color.accentColor : .secondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Use stage \(index + 1)")
-            .accessibilityAddTraits(active ? .isSelected : [])
-            // Logarithmic, so the commonly used low values are not squeezed into one end
-            Slider(value: Binding(get: { log2(Double(value)) }, set: { set(Int((pow(2, $0) / 50).rounded()) * 50) }),
-                   in: log2(100)...log2(8500))
-                .labelsHidden()
-                .accessibilityLabel("Stage \(index + 1) DPI").accessibilityValue("\(value)")
-            TextField("DPI", text: $text)
-                .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.trailing)
-                .monospacedDigit().frame(width: 64).focused($editing).onSubmit(commit)
-            Button {
-                var s = model.config.stages
-                s.dpi.remove(at: index)
-                if s.active > index || s.active >= s.dpi.count { s.active -= 1 }
-                model.setStages(s)
-            } label: { Image(systemName: "minus.circle") }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
-                .disabled(model.config.stages.dpi.count == 1)
-                .accessibilityLabel("Remove stage \(index + 1)")
-        }
-        .onAppear { text = String(value) }
-        .onChange(of: value) { _, v in if !editing { text = String(v) } }
-        .onChange(of: editing) { _, now in if !now { commit() } }
-    }
-}
-
-struct LightingSection: View {
-    @EnvironmentObject var model: Model
-
-    private func bind<T>(_ key: WritableKeyPath<Lighting, T>) -> Binding<T> {
-        Binding(get: { model.config.lighting[keyPath: key] }, set: { v in
-            var l = model.config.lighting
-            l[keyPath: key] = v
-            model.setLighting(l)
-        })
-    }
-
-    private func color(_ key: WritableKeyPath<Lighting, RGB>) -> Binding<Color> {
-        Binding(get: { model.config.lighting[keyPath: key].swiftUI }, set: { new in
-            guard let c = NSColor(new).usingColorSpace(.sRGB) else { return }
-            func byte(_ v: CGFloat) -> UInt8 { UInt8((min(max(v, 0), 1) * 255).rounded()) }
-            let rgb = RGB(r: byte(c.redComponent), g: byte(c.greenComponent), b: byte(c.blueComponent))
-            if rgb != model.config.lighting[keyPath: key] { bind(key).wrappedValue = rgb }
-        })
-    }
-
-    private static let swatches: [(String, RGB)] = [
-        ("Red", RGB(r: 255, g: 0, b: 0)), ("Orange", RGB(r: 255, g: 90, b: 0)), ("Yellow", RGB(r: 255, g: 210, b: 0)),
-        ("Green", RGB(r: 0, g: 255, b: 0)), ("Cyan", RGB(r: 0, g: 255, b: 255)), ("Blue", RGB(r: 0, g: 0, b: 255)),
-        ("Purple", RGB(r: 150, g: 0, b: 255)), ("Pink", RGB(r: 255, g: 0, b: 130)), ("White", RGB(r: 255, g: 255, b: 255)),
-    ]
-
-    private func colorRow(_ title: String, _ key: WritableKeyPath<Lighting, RGB>) -> some View {
-        LabeledContent(title) {
-            HStack(spacing: 7) {
-                ForEach(Self.swatches, id: \.0) { name, rgb in
-                    let on = model.config.lighting[keyPath: key] == rgb
-                    Button { bind(key).wrappedValue = rgb } label: {
-                        Circle().fill(rgb.swiftUI).frame(width: 18, height: 18)
-                            .overlay(Circle().stroke(Color.primary.opacity(on ? 1 : 0.2), lineWidth: on ? 2 : 1))
-                    }
-                    .buttonStyle(.plain).help(name).accessibilityLabel(name).accessibilityAddTraits(on ? .isSelected : [])
-                }
-                ColorPicker("Custom \(title.lowercased())", selection: color(key), supportsOpacity: false).labelsHidden()
-            }
-        }
-    }
-
-    var body: some View {
-        let effect = model.config.lighting.effect
-        Section {
-            Picker("Effect", selection: bind(\.effect)) { ForEach(Effect.allCases) { Text($0.rawValue).tag($0) } }
-            if effect.usesColor { colorRow("Color", \.color) }
-            if effect == .breathingDual { colorRow("Second color", \.color2) }
-            if effect == .reactive {
-                Picker("Glow after a click", selection: bind(\.speed)) {
-                    Text("Shortest").tag(1); Text("Short").tag(2); Text("Long").tag(3); Text("Longest").tag(4)
-                }
-            }
-            if effect != .off {
-                LabeledContent("Brightness") {
-                    HStack {
-                        Slider(value: Binding(get: { Double(model.config.brightness) }, set: { model.setBrightness(Int($0.rounded())) }), in: 0...255)
-                            .labelsHidden().accessibilityLabel("Brightness")
-                        Text("\(Int((Double(model.config.brightness) / 255 * 100).rounded()))%")
-                            .monospacedDigit().frame(width: 44, alignment: .trailing)
-                    }
-                }
-            }
-        }
-    }
-}
-
-struct ButtonsSection: View {
-    @EnvironmentObject var model: Model
-    @Binding var hovered: MouseButton?
-    @ViewState private var recording: MouseButton?
-
-    var body: some View {
-        Section {
-            ForEach(MouseButton.allCases) { b in
-                let current = model.config.actions[b] ?? b.factory
-                LabeledContent(b.name) {
-                    Menu(current.name) {
-                        ForEach(Action.groups, id: \.0) { group in
-                            Menu(group.0) {
-                                ForEach(group.1, id: \.1) { item in
-                                    Button(item.0) { model.setAction(item.1, for: b) }
-                                }
-                            }
-                        }
-                        Button("Record shortcut…") { recording = b }
-                        Button("Disabled") { model.setAction(.disabled, for: b) }
-                        Divider()
-                        Button("Reset to default") { model.setAction(b.factory, for: b) }
-                    }.fixedSize()
-                }
-                .contentShape(Rectangle())
-                .onHover { inside in
-                    if inside { hovered = b } else if hovered == b { hovered = nil }
-                }
-            }
-        } footer: {
-            Text("Left click can't be changed, so you always have a way to click.")
-                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .sheet(item: $recording) { b in
-            RecordSheet(button: b) { a in
-                if let a { model.setAction(a, for: b) }
-                recording = nil
-            }
-        }
-    }
-}
-
-struct RecordSheet: View {
-    let button: MouseButton
-    let done: (Action?) -> Void
-    @ViewState private var captured: Action?
-    @ViewState private var unsupported = false
-    @ViewState private var monitor: Any?
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Text("Press the keys for “\(button.name)”").font(.headline)
-            Text(captured?.name ?? (unsupported ? "That key can't be used" : "Waiting for a key…"))
-                .font(.title2).foregroundStyle(captured == nil ? .secondary : .primary).frame(height: 32)
-            HStack {
-                Button("Cancel") { done(nil) }
-                Button("Save") { done(captured) }.buttonStyle(.borderedProminent).disabled(captured == nil)
-            }
-        }
-        .padding(24).frame(width: 340)
-        .onAppear {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
-                captured = Action(event: e)
-                unsupported = captured == nil
-                return nil
-            }
-        }
-        .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) } }
+extension Profile {
+    var summary: String {
+        let dpi = config.stages.dpi.map { String($0) }.joined(separator: " / ")
+        return "\(dpi) DPI · \(String(config.poll)) Hz · \(config.lighting.effect.rawValue)"
     }
 }
