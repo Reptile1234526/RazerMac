@@ -139,7 +139,7 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            Sidebar(section: $section, highlight: section == .buttons ? hovered : nil)
+            Sidebar(section: $section, highlight: model.pressed ?? (section == .buttons ? hovered : nil))
                 .onChange(of: model.selected) { _, _ in
                     if !Pane.list(for: model.info).contains(section) { section = .performance }
                 }

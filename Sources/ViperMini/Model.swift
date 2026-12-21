@@ -17,6 +17,10 @@ final class Model: ObservableObject {
     @Published var firmware = ""
     @Published var config = Config()
     @Published var extras = Extras()
+    /// The mouse button being pressed right now, so the drawing can light it up.
+    @Published private(set) var pressed: MouseButton?
+    private var pressMonitors: [Any] = []
+    private var flashTask: Task<Void, Never>?
     @Published private(set) var allProfiles: [Profile] = []
     /// Every Razer device plugged in, and the one this window shows.
     @Published private(set) var found: [Found] = []
@@ -41,6 +45,7 @@ final class Model: ObservableObject {
     init() {
         if let d = UserDefaults.standard.data(forKey: "profiles"),
            let p = try? JSONDecoder().decode([Profile].self, from: d) { allProfiles = p }
+        watchPresses()
         tick()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -49,6 +54,43 @@ final class Model: ObservableObject {
 
     private func onQueue<T>(_ work: @escaping () throws -> T) async -> Result<T, Error> {
         await withCheckedContinuation { c in queue.async { c.resume(returning: Result(catching: work)) } }
+    }
+
+    /// Follows clicks so the drawing can glow the button you press. Trackpad clicks are left out.
+    private func watchPresses() {
+        let kinds: NSEvent.EventTypeMask = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp]
+        let handle: (NSEvent) -> Void = { [weak self] e in
+            guard e.subtype != .touch else { return }
+            let down = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(e.type)
+            let n = e.buttonNumber + 1
+            Task { @MainActor in self?.press(n, down: down) }
+        }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: kinds, handler: { handle($0); return $0 }) { pressMonitors.append(m) }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: kinds, handler: handle) { pressMonitors.append(m) }
+    }
+
+    private func press(_ n: Int, down: Bool) {
+        guard connected, supported else { return }
+        // A remapped button sends what it was set to, so look for the button that sends this click.
+        let mapped = (info?.canRemap == true) ? MouseButton.allCases.first { config.actions[$0] == .click(UInt8(clamping: n)) } : nil
+        let fallback: [Int: MouseButton] = [1: .left, 2: .right, 3: .middle, 4: .back, 5: .forward]
+        guard let b = mapped ?? fallback[n] else { return }
+        if down {
+            flashTask?.cancel()
+            pressed = b
+        } else if pressed == b {
+            flash(b, after: 0.12)
+        }
+    }
+
+    /// Lights a button briefly (the DPI button sends no click, so it only gets this).
+    private func flash(_ b: MouseButton, after: Double = 0.45) {
+        flashTask?.cancel()
+        pressed = b
+        flashTask = Task {
+            try? await Task.sleep(for: .seconds(after))
+            if !Task.isCancelled, pressed == b { pressed = nil }
+        }
     }
 
     /// Picks another plugged-in mouse.
@@ -106,6 +148,7 @@ final class Model: ObservableObject {
             if s.dpi[s.active] != live, let i = s.dpi.firstIndex(of: live) { s.active = i }
             let pressed = s.dpi == config.stages.dpi && s.active != config.stages.active // the DPI button on the mouse
             if s != config.stages { config.stages = s }
+            if pressed { flash(.dpi) }
             if pressed, Pref.flag(Pref.dpiHUD) { DPIIndicator.shared.show(dpi: s.dpi[s.active], stage: s.active, of: s.dpi.count) }
         }
     }

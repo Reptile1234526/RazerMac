@@ -75,6 +75,7 @@ struct MouseView: View {
             }
         }
         .aspectRatio(100 / 184, contentMode: .fit)
+        .animation(.easeOut(duration: 0.12), value: highlight)
         .accessibilityHidden(true)
     }
 
