@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { setup } from "../src/index";
+import { alertText, setup } from "../src/index";
 
 const get = (path: string) => exports.default.fetch("https://x" + path, { redirect: "manual" });
 const post = (path: string, body: unknown) =>
@@ -10,6 +10,13 @@ const good = "/t/aaaaaaaaaaaa", off = "/t/bbbbbbbbbbbb";
 beforeAll(async () => {
 	await setup();
 	await env.DB.prepare("INSERT OR REPLACE INTO invites (code, name, created, off) VALUES ('aaaaaaaaaaaa','friend','2026-12-21',0), ('bbbbbbbbbbbb','leaked','2026-12-21',1)").run();
+});
+
+describe("alerts", () => {
+	it("says who, which mouse and what worked", () => {
+		expect(alertText("sam", "Naga X", { dpi: "yes", lighting: "no", battery: "n/a" })).toBe("New RazerMac test from sam: Naga X\nWorked: dpi\nDidn't work: lighting");
+		expect(alertText("sam", "", {})).toBe("New RazerMac test from sam: mouse not given");
+	});
 });
 
 describe("invite codes", () => {

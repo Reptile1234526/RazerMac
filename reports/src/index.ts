@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 
 // Everything lives under /t/<invite code>/. Without a code that exists and is switched on, nothing is served.
 const LIMITS = { report: 20000, model: 120, notes: 4000, contact: 200 };
@@ -33,6 +33,31 @@ const reply = (status: number, body: object) => Response.json(body, { status, he
 const notFound = () => new Response("Not found. If you were invited to test, check that you copied your whole link.", { status: 404, headers: PRIVATE });
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max).trim() : "");
 
+/** The phone alert: who, which mouse, what worked. Notes and contact details stay in the database. */
+export function alertText(invite: string, model: string, checks: Record<string, string>): string {
+	const list = (v: string) => CHECKS.filter((k) => checks[k] === v).join(", ");
+	const lines = [`New RazerMac test from ${invite}: ${model || "mouse not given"}`];
+	if (list("yes")) lines.push(`Worked: ${list("yes")}`);
+	if (list("no")) lines.push(`Didn't work: ${list("no")}`);
+	return lines.join("\n");
+}
+
+/** Sends the alert to Discord. The report is already saved, so a failed alert is only logged. */
+async function alertOwner(content: string) {
+	const hook = (env as { ALERT_WEBHOOK?: string }).ALERT_WEBHOOK;
+	if (!hook) return;
+	try {
+		const res = await fetch(hook, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+		});
+		if (!res.ok) console.error("alert failed", res.status);
+	} catch {
+		console.error("alert failed: no connection");
+	}
+}
+
 async function saveReport(request: Request, invite: string): Promise<Response> {
 	if (Number(request.headers.get("Content-Length") ?? 0) > 40000) return reply(413, { error: "too large" });
 	let body: Record<string, unknown>;
@@ -49,6 +74,7 @@ async function saveReport(request: Request, invite: string): Promise<Response> {
 	await env.DB.prepare("INSERT INTO reports (at, model, checks, report, notes, contact, invite) VALUES (?, ?, ?, ?, ?, ?, ?)")
 		.bind(new Date().toISOString(), text(body.model, LIMITS.model), JSON.stringify(checks), report, notes, text(body.contact, LIMITS.contact), invite)
 		.run();
+	waitUntil(alertOwner(alertText(invite, text(body.model, LIMITS.model), checks)));
 	return reply(200, { ok: true });
 }
 

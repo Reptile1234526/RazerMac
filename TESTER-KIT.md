@@ -8,6 +8,7 @@ cd ~/ViperMini/reports
 ./invite.sh                      # list invites and links
 ./revoke.sh "reddit-username"    # switch a link off
 ./read-reports.sh                # read results (shows which invite sent each)
+./set-alert.sh                   # only if the Discord link changes: copy it in Discord, run this, then cf deploy
 ```
 
 ---

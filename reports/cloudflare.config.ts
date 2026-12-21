@@ -12,6 +12,8 @@ export default defineConfig({
 		env: {
 			DB: bindings.d1({ name: "razermac-reports" }),
 			ASSETS: bindings.assets(),
+			// Discord webhook for the phone alert. Set it with ./set-alert.sh before deploying.
+			ALERT_WEBHOOK: bindings.secret(),
 		},
 	},
 });
