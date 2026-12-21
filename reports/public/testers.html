@@ -6,7 +6,7 @@
 <title>RazerMac beta testing</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="/img/favicon.png">
+<link rel="icon" href="favicon.png">
 <style>
 :root { --bg:#0b0c0d; --panel:#141618; --line:#23262a; --text:#eef0f2; --dim:#9aa1a9; --faint:#6b727a; --green:#44d62c; --soft:rgba(68,214,44,.14);
   font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif; }
@@ -46,14 +46,14 @@ kbd { font-family:ui-monospace,Menlo,monospace; font-size:.88em; background:#1c1
 </head>
 <body>
 <main>
-  <div class="top"><img src="/img/icon-256.png" alt=""><h1>Help test RazerMac</h1></div>
-  <p class="lede">RazerMac is a small Mac app for Razer mice: DPI, polling rate, lighting, buttons and battery. It has only been tested on one mouse so far. Ten minutes with yours would help a lot. Thank you!</p>
+  <div class="top"><img src="icon.png" alt=""><h1>Help test RazerMac</h1></div>
+  <p class="lede">This link is just for you, so please don’t share it. RazerMac is a small Mac app for Razer mice: DPI, polling rate, lighting, buttons and battery. It has only been tested on one mouse so far. Ten minutes with yours would help a lot. Thank you!</p>
 
   <div class="step">
     <h2><span>1</span>Download and open it</h2>
-    <p><a class="btn" href="/download/RazerMac-3.3.dmg">Download RazerMac 3.3 (beta)</a></p>
+    <p><a class="btn" href="files/RazerMac-3.3.dmg">Download RazerMac 3.3 (beta)</a></p>
     <p>Open the file and drag RazerMac into Applications. The first time you open it, macOS says it can't check the developer: click <b>Done</b>, then go to <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p>
-    <p class="small">Needs macOS 14 or later. Works on Apple silicon and Intel. Free software under the GPL: <a href="/download/RazerMac-3.3-source.zip">source code</a>.</p>
+    <p class="small">Needs macOS 14 or later. Works on Apple silicon and Intel. Free software under the GPL: <a href="files/RazerMac-3.3-source.zip">source code</a>.</p>
   </div>
 
   <div class="step">
@@ -99,7 +99,7 @@ kbd { font-family:ui-monospace,Menlo,monospace; font-size:.88em; background:#1c1
     ['lighting', 'Lighting changes showed on the mouse'], ['buttons', 'Button remapping worked'], ['battery', 'Battery level looked right']];
   document.getElementById('checks').innerHTML = CHECKS.map(([k, t]) => `<tr><td>${t}</td><td class="opts">${['yes', 'no', 'n/a'].map(v =>
     `<label><input type="radio" name="${k}" value="${v}">${v === 'n/a' ? 'Didn’t try / not on my mouse' : v[0].toUpperCase() + v.slice(1)}</label>`).join('')}</td></tr>`).join('');
-  fetch('/mice.json').then(r => r.json()).then(n => { document.getElementById('mice').innerHTML = n.map(x => `<option value="${x}">`).join(''); }).catch(() => {});
+  fetch('mice.json').then(r => r.json()).then(n => { document.getElementById('mice').innerHTML = n.map(x => `<option value="${x}">`).join(''); }).catch(() => {});
 
   const f = document.getElementById('f'), msg = document.getElementById('msg'), send = document.getElementById('send');
   f.addEventListener('submit', async e => {
@@ -109,7 +109,7 @@ kbd { font-family:ui-monospace,Menlo,monospace; font-size:.88em; background:#1c1
     const checks = Object.fromEntries(CHECKS.map(([k]) => [k, (f.querySelector(`input[name="${k}"]:checked`) || {}).value]).filter(([, v]) => v));
     send.disabled = true; msg.className = ''; msg.textContent = 'Sending…';
     try {
-      const r = await fetch('https://razermac-reports.avi-agent-hub.workers.dev/report', {
+      const r = await fetch('report', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: val('model'), checks, report: val('report'), notes: val('notes'), contact: val('contact') }) });
       const j = await r.json().catch(() => ({}));

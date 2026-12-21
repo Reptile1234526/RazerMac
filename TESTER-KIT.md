@@ -1,39 +1,46 @@
 # RazerMac tester kit
 
-Testers page (unlisted, not indexed by search engines):
-https://razermac.avi-agent-hub.workers.dev/testers-135t7qfciw/
+Testing is invite-only. Each tester gets a personal link; without one, the page and download don't open.
 
-Read the results: `reports/read-reports.sh`
+```
+cd ~/ViperMini/reports
+./invite.sh "reddit-username"    # make their link
+./invite.sh                      # list invites and links
+./revoke.sh "reddit-username"    # switch a link off
+./read-reports.sh                # read results (shows which invite sent each)
+```
+
+---
+
+## Reddit post (r/MouseReview, r/razer, r/macapps)
+
+Check each subreddit's rules on self-promotion and flair first. Don't post any tester link.
+
+**Title:** Looking for a few Mac testers with Razer mice (free app, invite only)
+
+> I made a small Mac app for Razer mice: DPI stages, polling rate, lighting, button remapping (Viper Mini for
+> now) and battery level for wireless mice. It supports 121 models on paper, but it has only been tested on real
+> hardware with a Viper Mini, so I need people with other mice.
+>
+> **If you'd like to test, comment or DM me your mouse model and macOS version** (macOS 14 or later). I'm
+> inviting a few people at a time and will DM you a personal link. It takes about 10 minutes.
+>
+> Especially looking for: wireless mice (Basilisk, DeathAdder V3 Pro, Viper V2/V3 Pro), mice with several
+> lighting zones, and older models.
+>
+> Free, no account, not affiliated with Razer. Built on the OpenRazer driver (GPL).
+
+---
+
+## DM to send with a link
+
+> Thanks for offering to test! Here's your personal link (please don't share it):
+> LINK
+> The page walks you through it: download, try a few settings, then send the results with the form.
 
 ---
 
 ## Message for friends
 
-> Hey, do you have a Razer mouse and a Mac? I made a little app that controls Razer mice on the Mac
-> (DPI, lighting, buttons, battery), and I need people to try it. Takes about 10 minutes:
-> https://razermac.avi-agent-hub.workers.dev/testers-135t7qfciw/
-> The page walks you through it. Thanks!
-
----
-
-## Reddit post (r/razer, r/macapps)
-
-Check each subreddit's rules on self-promotion first. r/macapps usually wants a short description and a flair.
-
-**Title:** Looking for Mac testers: free app to control Razer mice without Synapse
-
-> Razer's software doesn't run on modern macOS, so I made a small Mac app for Razer mice. It sets DPI stages,
-> polling rate, lighting, button remapping (Viper Mini for now) and shows battery level for wireless mice.
-> It works with 121 Razer mice on paper, but it's only been tested on real hardware with a Viper Mini.
->
-> If you have a Razer mouse and a Mac (macOS 14+), I'd love your help. It takes about 10 minutes: download,
-> try changing a few settings, then send the results with the form on this page (Help → Copy Test Report
-> fills in the technical part for you):
->
-> https://razermac.avi-agent-hub.workers.dev/testers-135t7qfciw/
->
-> It's free, needs no account, and doesn't collect anything. It's built on the OpenRazer Linux driver,
-> and the source is on the page. Not affiliated with Razer.
->
-> Especially looking for: wireless mice (Basilisk, DeathAdder V3 Pro, Viper V2/V3 Pro), mice with several
-> lighting zones, and older models.
+> Hey, you have a Razer mouse and a Mac, right? I made an app that controls Razer mice on the Mac and need
+> people to try it. Takes about 10 minutes. This link is just for you: LINK

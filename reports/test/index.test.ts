@@ -1,24 +1,36 @@
-import { exports } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
+import { env, exports } from "cloudflare:workers";
+import { beforeAll, describe, expect, it } from "vitest";
+import { setup } from "../src/index";
 
-const post = (body: unknown) =>
-	exports.default.fetch("https://x/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const get = (path: string) => exports.default.fetch("https://x" + path, { redirect: "manual" });
+const post = (path: string, body: unknown) =>
+	exports.default.fetch("https://x" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const good = "/t/aaaaaaaaaaaa", off = "/t/bbbbbbbbbbbb";
 
-describe("reports", () => {
-	it("stores a report", async () => {
-		const r = await post({ report: "RazerMac 3.3 test report", model: "Viper Mini", checks: { dpi: "yes", bogus: "x" }, notes: "works" });
-		expect(r.status).toBe(200);
-		expect(r.headers.get("Access-Control-Allow-Origin")).toBe("https://razermac.avi-agent-hub.workers.dev");
+beforeAll(async () => {
+	await setup();
+	await env.DB.prepare("INSERT OR REPLACE INTO invites (code, name, created, off) VALUES ('aaaaaaaaaaaa','friend','2026-12-21',0), ('bbbbbbbbbbbb','leaked','2026-12-21',1)").run();
+});
+
+describe("invite codes", () => {
+	it("serves the page and files with a good code", async () => {
+		for (const p of ["/", "/icon.png", "/mice.json", "/files/RazerMac-3.3.dmg", "/files/RazerMac-3.3-source.zip"]) {
+			const r = await get(good + p);
+			expect([p, r.status]).toEqual([p, 200]);
+			expect(r.headers.get("Cache-Control")).toContain("no-store");
+			await r.body?.cancel();
+		}
+		expect((await get(good)).status).toBe(302);
 	});
-	it("rejects empty reports", async () => {
-		expect((await post({ model: "x" })).status).toBe(400);
+	it("serves nothing without one", async () => {
+		for (const p of ["/", "/testers.html", "/files/RazerMac-3.3.dmg", "/mice.json", off + "/", off + "/files/RazerMac-3.3.dmg", "/t/cccccccccccc/", good + "/testers.html"])
+			expect([p, (await get(p)).status]).toEqual([p, 404]);
+		expect((await post(off + "/report", { notes: "x" })).status).toBe(404);
 	});
-	it("rejects bad JSON and other paths", async () => {
-		const bad = await exports.default.fetch("https://x/report", { method: "POST", body: "nope" });
-		expect(bad.status).toBe(400);
-		expect((await exports.default.fetch("https://x/")).status).toBe(404);
-	});
-	it("answers the browser's CORS check", async () => {
-		expect((await exports.default.fetch("https://x/report", { method: "OPTIONS" })).status).toBe(204);
+	it("records which invite sent a report", async () => {
+		expect((await post(good + "/report", { notes: "works", invite: "someone else" })).status).toBe(200);
+		const row = await env.DB.prepare("SELECT invite FROM reports ORDER BY id DESC").first<{ invite: string }>();
+		expect(row?.invite).toBe("friend");
+		expect((await post(good + "/report", { model: "x" })).status).toBe(400);
 	});
 });

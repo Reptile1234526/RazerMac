@@ -1,15 +1,17 @@
 import { bindings, defineConfig } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
-// Receives tester reports from the RazerMac site and keeps them in a private D1 database.
+// The invite-only testers page: page, downloads and feedback form, all behind a personal code.
 export default defineConfig({
 	worker: {
 		name: "razermac-reports",
 		compatibilityDate: "2026-12-08",
 		entrypoint,
+		// Every request goes through the code check before any file in public/ is served.
+		assets: { runWorkerFirst: true, htmlHandling: "none" },
 		env: {
 			DB: bindings.d1({ name: "razermac-reports" }),
-			SITE: bindings.text("https://razermac.avi-agent-hub.workers.dev"),
+			ASSETS: bindings.assets(),
 		},
 	},
 });

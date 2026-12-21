@@ -38,6 +38,7 @@ Bring it back with `cf deploy site`; take it down again with `cf deploy site-off
 
 ## Testers
 
-`site-offline/` also holds an unlisted testers page (its address is in TESTER-KIT.md) with the beta download
-and a feedback form. Reports go to `reports/`, a small Cloudflare Worker with a D1 database
-(deploy with `cd reports && cf deploy`). Read them with `reports/read-reports.sh`.
+Testing is invite-only, served by the Worker in `reports/` (page, downloads and feedback form, all under
+`/t/<code>/`; reports are kept in a D1 database). See TESTER-KIT.md for the invite, revoke and read commands.
+For a new beta build: run `./release.sh`, copy the DMG and source zip from `dist/` into `reports/public/files/`,
+update the file names in `reports/public/testers.html` and `reports/src/index.ts`, then `cd reports && npm test && cf deploy`.
