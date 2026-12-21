@@ -18,3 +18,11 @@ Test every setting on the real mouse: `... --selftest` (quit the app first; it p
 
 License: GPL-2.0-or-later (see LICENSE), because it includes OpenRazer's code.
 Not affiliated with or endorsed by Razer. Razer is a trademark of Razer Inc.
+
+## Testing without the mouse
+
+`RazerMac --simtest <folder>` runs the self-test and loads the app for every supported mouse, each against a
+simulated mouse that answers like a real one (a "set" is stored and the matching "get" returns it). It writes
+`report.txt` plus one log per model of every USB message sent. `RAZERMAC_SIMULATE=00AA,0016 RazerMac` opens the
+whole app with those simulated mice, for checking screens. The simulation can't tell whether a real mouse accepts
+a command; that still needs the hardware (`RazerMac --probe` is read-only and safe to ask a friend to run).

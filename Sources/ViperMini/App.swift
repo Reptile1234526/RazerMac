@@ -1,4 +1,5 @@
 import SwiftUI
+import COpenRazer
 import ServiceManagement
 
 /// Newer SDKs turn `@State` into a macro that needs full Xcode. Naming the property
@@ -12,6 +13,14 @@ enum Main {
     static func main() {
         if CommandLine.arguments.contains("--selftest") { exit(runSelfTest()) }
         if CommandLine.arguments.contains("--probe") { exit(runProbe()) }
+        if let i = CommandLine.arguments.firstIndex(of: "--simtest"), i + 1 < CommandLine.arguments.count {
+            exit(MainActor.assumeIsolated { runSimTest(into: CommandLine.arguments[i + 1]) })
+        }
+        // RAZERMAC_SIMULATE=008A,00B6 runs the whole app against simulated mice (for checking screens).
+        if let ids = ProcessInfo.processInfo.environment["RAZERMAC_SIMULATE"] {
+            let pids = ids.split(separator: ",").compactMap { UInt16($0.trimmingCharacters(in: .whitespaces), radix: 16) }
+            orz_simulate(pids, Int32(pids.count), nil)
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             let a = CommandLine.arguments
             exit(MainActor.assumeIsolated { runSnapshot(to: a[i + 1], what: i + 2 < a.count ? a[i + 2] : "Performance") })

@@ -7,7 +7,15 @@ struct PerformanceSections: View {
         let info = model.info
         if info?.dpi ?? true {
             Section {
-                ForEach(model.config.stages.dpi.indices, id: \.self) { StageRow(index: $0) }
+                if let steps = info?.dpiSteps {
+                    Picker("DPI", selection: Binding(get: { model.config.stages.dpi.first ?? steps[0] },
+                                                     set: { model.setStages(Stages(dpi: [$0], active: 0)) })) {
+                        ForEach(steps, id: \.self) { Text(String($0)).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                } else {
+                    ForEach(model.config.stages.dpi.indices, id: \.self) { StageRow(index: $0) }
+                }
                 if info?.stages ?? true, model.config.stages.dpi.count < 5 {
                     Button("Add stage", systemImage: "plus") {
                         var s = model.config.stages
@@ -17,7 +25,7 @@ struct PerformanceSections: View {
                 }
             } header: { Text(info?.stages ?? true ? "DPI stages" : "DPI") } footer: {
                 Text(info?.stages ?? true ? "The DPI button on the mouse steps through these. Up to \(String(info?.dpiRange.upperBound ?? 8500)) DPI."
-                     : "Up to \(String(info?.dpiRange.upperBound ?? 8500)) DPI.")
+                     : info?.dpiSteps != nil ? "This mouse has four fixed DPI settings." : "Up to \(String(info?.dpiRange.upperBound ?? 8500)) DPI.")
                     .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
         }

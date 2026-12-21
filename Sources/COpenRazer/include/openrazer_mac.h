@@ -19,6 +19,11 @@ int orz_read(orz_device *d, const char *setting, char *out, int cap);
 int orz_write(orz_device *d, const char *setting, const uint8_t *data, int len);
 /* Sends one command the driver doesn't cover (for example button remapping). reply gets 80 argument bytes. */
 int orz_command(orz_device *d, uint8_t transaction, uint8_t cls, uint8_t cmd, uint8_t size, const uint8_t *args, uint8_t *reply);
+/* Testing without hardware: pretend these mice are plugged in (n = 0 goes back to real USB).
+ * Every message sent is written to log_path if given. */
+void orz_simulate(const uint16_t *pids, int n, const char *log_path);
+int orz_simulating(void);
+
 /* The last message the driver logged, for showing errors. */
 const char *orz_last_log(void);
 #endif

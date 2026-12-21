@@ -42,7 +42,7 @@ typedef unsigned int uint; typedef unsigned long ulong; typedef int gfp_t;
 struct usb_device;
 struct device { void *drvdata; struct device *parent; struct usb_device *usb; };
 struct device_attribute { int unused; };
-struct usb_device { struct { u16 idVendor, idProduct; } descriptor; void *io; };
+struct usb_device { struct { u16 idVendor, idProduct; } descriptor; void *io; void *sim; };
 struct hid_device { struct device dev; };
 struct mutex { int unused; };
 struct hrtimer { int unused; };
@@ -81,9 +81,10 @@ void rz_log(const char *fmt, ...) __printf(1, 2);
 #define clamp_t(t,v,lo,hi) clamp((t)(v),(t)(lo),(t)(hi))
 #define cpu_to_be16(x) __builtin_bswap16((u16)(x))
 #define be16_to_cpu(x) __builtin_bswap16((u16)(x))
-#define msleep(ms) usleep((ms) * 1000)
-#define fsleep(us) usleep(us)
-#define usleep_range(a,b) usleep(a)
+void rz_sleep(unsigned long us); /* skipped when simulating */
+#define msleep(ms) rz_sleep((ms) * 1000)
+#define fsleep(us) rz_sleep(us)
+#define usleep_range(a,b) rz_sleep(a)
 #define get_random_bytes(p,n) arc4random_buf((p),(n))
 
 int sysfs_emit(char *buf, const char *fmt, ...) __printf(2, 3);

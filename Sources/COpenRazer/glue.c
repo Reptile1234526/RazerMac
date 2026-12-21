@@ -40,8 +40,90 @@ int kstrtobool(const char *s, bool *r) {
     return -EINVAL;
 }
 
+// ---- Simulated mouse ----
+// Answers like a Razer mouse: a "set" command is stored, and the matching "get" (same command with the top bit set)
+// returns what was stored. Values never set get plausible defaults.
+static int sim_on = 0, sim_n = 0;
+static uint16_t sim_pids[256];
+static FILE *sim_log = NULL;
+#define SIM_SLOTS 256
+struct sim_state {
+    u8 last[90];
+    struct { u8 cls, cmd; u8 args[80]; } store[SIM_SLOTS];
+    int n;
+};
+
+void rz_sleep(unsigned long us) { if (!sim_on) usleep((useconds_t)us); }
+
+void orz_simulate(const uint16_t *pids, int n, const char *log_path) {
+    if (sim_log) { fclose(sim_log); sim_log = NULL; }
+    sim_n = n < 256 ? n : 256;
+    for (int i = 0; i < sim_n; i++) sim_pids[i] = pids[i];
+    sim_on = sim_n > 0;
+    if (sim_on && log_path) sim_log = fopen(log_path, "w");
+}
+int orz_simulating(void) { return sim_on; }
+
+static void sim_default(u8 *r, u8 cls, u8 cmd, uint16_t pid) {
+    u8 *a = r + 8;
+    switch (cls << 8 | cmd) {
+    case 0x0081: a[0] = 1; a[1] = 0; break;                                   // firmware 1.0
+    case 0x0082: snprintf((char *)a, 22, "SIM%04X0000000000", pid); break;      // serial
+    case 0x0085: a[0] = 0x01; break;                                          // 1000 Hz
+    case 0x0485: a[1] = 0x03; a[2] = 0x20; a[3] = 0x03; a[4] = 0x20; break;     // 800 DPI
+    case 0x0486: a[1] = 1; a[2] = 1; a[3] = 1; a[4] = 0x03; a[5] = 0x20; a[6] = 0x03; a[7] = 0x20; break; // one stage, 800
+    case 0x0780: a[1] = 200; break;                                           // battery about 78%
+    case 0x0784: a[1] = 1; break;                                             // charging
+    case 0x0783: a[0] = 0x01; a[1] = 0x2C; break;                             // sleep after 300 s
+    case 0x0781: a[0] = 0x26; break;                                          // low battery about 15%
+    case 0x0F84: case 0x0383: a[2] = 255; break;                              // brightness
+    default: break;
+    }
+}
+
+static int sim_control(struct usb_device *u, u8 req, u16 value, u16 index, void *data, u16 size) {
+    struct sim_state *s = u->sim;
+    if (!s) return -ENODEV;
+    uint16_t pid = u->descriptor.idProduct;
+    if (req == HID_REQ_SET_REPORT) {
+        u8 *d = data;
+        if (sim_log) {
+            fprintf(sim_log, "%04X > idx %u val %04X:", pid, index, value);
+            for (int i = 0; i < size && i < 90; i++) fprintf(sim_log, " %02X", d[i]);
+            fprintf(sim_log, "\n");
+        }
+        if (size != 90) return 0; // the oldest mice's own format: accept it
+        memcpy(s->last, d, 90);
+        u8 cls = d[6], cmd = d[7];
+        if (!(cmd & 0x80)) {
+            int i = s->n < SIM_SLOTS ? s->n++ : SIM_SLOTS - 1;
+            if (s->n == SIM_SLOTS) { memmove(&s->store[0], &s->store[1], sizeof(s->store[0]) * (SIM_SLOTS - 1)); i = SIM_SLOTS - 1; }
+            s->store[i].cls = cls; s->store[i].cmd = cmd; memcpy(s->store[i].args, d + 8, 80);
+        }
+        return 0;
+    }
+    // GET_REPORT: answer the last request.
+    u8 r[90]; memcpy(r, s->last, 90);
+    r[0] = 0x02; // success
+    u8 cls = r[6], cmd = r[7];
+    if (cmd & 0x80) {
+        // The request's leading non-zero bytes say which value is wanted (storage, LED and so on).
+        int k = 0; for (int i = 0; i < 3; i++) if (r[8 + i]) k = i + 1;
+        int found = 0;
+        for (int i = s->n - 1; i >= 0 && !found; i--) {
+            if (s->store[i].cls == cls && s->store[i].cmd == (cmd & 0x7F) && !memcmp(s->store[i].args, r + 8, k)) {
+                memcpy(r + 8, s->store[i].args, 80); found = 1;
+            }
+        }
+        if (!found) sim_default(r, cls, cmd, pid);
+    }
+    memcpy(data, r, size < 90 ? size : 90);
+    return 0;
+}
+
 typedef IOUSBDeviceInterface182 **usbdev;
 static int control(struct usb_device *u, u8 req, u8 type, u16 value, u16 index, void *data, u16 size, int timeout) {
+    if (u->sim) return sim_control(u, req, value, index, data, size);
     usbdev dev = (usbdev)u->io;
     if (!dev) return -ENODEV;
     IOUSBDevRequestTO r = {0};
@@ -97,6 +179,11 @@ static int int_prop(io_service_t s, CFStringRef key) {
 }
 
 int orz_list(uint16_t *pids, uint64_t *ids, int cap) {
+    if (sim_on) {
+        int n = sim_n < cap ? sim_n : cap;
+        for (int i = 0; i < n; i++) { pids[i] = sim_pids[i]; ids[i] = 0x51300000ull + i; }
+        return n;
+    }
     io_iterator_t it = razer_devices(); if (!it) return 0;
     int n = 0; io_service_t s;
     while ((s = IOIteratorNext(it))) {
@@ -109,7 +196,15 @@ int orz_list(uint16_t *pids, uint64_t *ids, int cap) {
     return n;
 }
 
+static void setup(orz_device *d, uint16_t pid);
+
 orz_device *orz_open(uint16_t pid, uint64_t id) {
+    if (sim_on) {
+        orz_device *d = calloc(1, sizeof *d);
+        d->usb.sim = calloc(1, sizeof(struct sim_state));
+        setup(d, pid);
+        return d;
+    }
     io_iterator_t it = razer_devices(); if (!it) return NULL;
     io_service_t found = 0, s;
     while ((s = IOIteratorNext(it))) {
@@ -127,7 +222,13 @@ orz_device *orz_open(uint16_t pid, uint64_t id) {
     if (!dev) return NULL;
 
     orz_device *d = calloc(1, sizeof *d);
-    d->usb.descriptor.idVendor = USB_VENDOR_ID_RAZER; d->usb.descriptor.idProduct = pid; d->usb.io = dev;
+    d->usb.io = dev;
+    setup(d, pid);
+    return d;
+}
+
+static void setup(orz_device *d, uint16_t pid) {
+    d->usb.descriptor.idVendor = USB_VENDOR_ID_RAZER; d->usb.descriptor.idProduct = pid;
     d->usb_dev.usb = &d->usb;
     d->intf_dev.parent = &d->usb_dev;
     d->hid.dev.parent = &d->intf_dev;
@@ -137,12 +238,12 @@ orz_device *orz_open(uint16_t pid, uint64_t id) {
     for (int i = 0; i < 22; i++) d->mouse.serial[i] = "0123456789ABCDEF"[arc4random_uniform(16)];
     d->attr_dev.drvdata = &d->mouse;
     pthread_mutex_init(&d->lock, NULL);
-    return d;
 }
 
 void orz_close(orz_device *d) {
     if (!d) return;
     usbdev dev = (usbdev)d->usb.io; if (dev) (*dev)->Release(dev);
+    free(d->usb.sim);
     pthread_mutex_destroy(&d->lock); free(d);
 }
 

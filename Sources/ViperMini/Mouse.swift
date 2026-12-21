@@ -182,8 +182,18 @@ struct MouseInfo: Decodable, Identifiable {
 
     static let all: [MouseInfo] = {
         struct File: Decodable { var mice: [MouseInfo] }
-        return (try? JSONDecoder().decode(File.self, from: Data(catalogJSON.utf8)).mice) ?? []
+        var mice = (try? JSONDecoder().decode(File.self, from: Data(catalogJSON.utf8)).mice) ?? []
+        // These use the older polling command, which only knows 125, 500 and 1000 Hz (anything else becomes 500).
+        let oldPolling: Set<Int> = [0xC7, 0xC8, 0xD0, 0xD1]
+        for i in mice.indices where oldPolling.contains(mice[i].pid) {
+            mice[i].pollRates = mice[i].pollRates.filter { [125, 500, 1000].contains($0) }
+        }
+        return mice
     }()
+    /// The DeathAdder 3.5G takes one DPI value for both directions.
+    var singleDPI: Bool { [0x16, 0x29].contains(pid) }
+    /// Mice that only have a few fixed DPI settings (others become the highest).
+    var dpiSteps: [Int]? { singleDPI ? [450, 900, 1800, 3500] : nil }
     static func find(_ pid: UInt16) -> MouseInfo? { all.first { $0.pid == Int(pid) } }
 }
 
@@ -309,7 +319,7 @@ enum Mouse {
             for v in s.dpi { bytes += dpiBytes(v) + dpiBytes(v) }
             try d.write("dpi_stages", bytes)
         }
-        try d.write("dpi", dpiBytes(live) + dpiBytes(live))
+        try d.write("dpi", d.info.singleDPI ? dpiBytes(live) : dpiBytes(live) + dpiBytes(live))
         guard try stages(d) == s, try liveDPI(d) == live else { throw MouseError.notApplied("DPI") }
     }
 
