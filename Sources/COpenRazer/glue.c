@@ -73,7 +73,7 @@ static void sim_default(u8 *r, u8 cls, u8 cmd, uint16_t pid) {
     case 0x0485: a[1] = 0x03; a[2] = 0x20; a[3] = 0x03; a[4] = 0x20; break;     // 800 DPI
     case 0x0486: a[1] = 1; a[2] = 1; a[3] = 1; a[4] = 0x03; a[5] = 0x20; a[6] = 0x03; a[7] = 0x20; break; // one stage, 800
     case 0x0780: a[1] = 200; break;                                           // battery about 78%
-    case 0x0784: a[1] = 1; break;                                             // charging
+    case 0x0784: a[1] = 0; break;                                             // not charging
     case 0x0783: a[0] = 0x01; a[1] = 0x2C; break;                             // sleep after 300 s
     case 0x0781: a[0] = 0x26; break;                                          // low battery about 15%
     case 0x0F84: case 0x0383: a[2] = 255; break;                              // brightness

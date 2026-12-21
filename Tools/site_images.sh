@@ -1,13 +1,13 @@
 #!/bin/bash
 # Renders the website's screenshots (site/img) and the pressed-button overlays used by the live demo.
-# Performance, Lighting and Buttons show the connected mouse; Battery shows a simulated Basilisk V3 Pro.
+# Performance, Lighting and Buttons show the connected mouse; Battery shows a simulated Basilisk V3 Pro (Wireless).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 B="$(swift build -c release --show-bin-path)/ViperMini"
 T=$(mktemp -d); OUT=site/img; mkdir -p "$OUT/press"
 snap() { perl -e 'alarm 30; exec @ARGV' "$B" --snapshot "$1" "$2" >/dev/null; }
 for p in Performance Lighting Buttons; do snap "$T/$p.png" $p; done
-RAZERMAC_SIMULATE=00AA snap "$T/Power.png" Power
+RAZERMAC_SIMULATE=00AB snap "$T/Power.png" Power
 for p in Performance Lighting Buttons Power; do sips -s format jpeg -s formatOptions 85 "$T/$p.png" --out "$OUT/$p.jpg" >/dev/null; done
 # Overlays: only the mouse drawing, cut from a render with that button held. Crop boxes are x y w h in the 1640x1160 render.
 VBOX="120 36 220 260"; GBOX="112 24 236 216"
