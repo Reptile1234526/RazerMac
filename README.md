@@ -26,3 +26,9 @@ simulated mouse that answers like a real one (a "set" is stored and the matching
 `report.txt` plus one log per model of every USB message sent. `RAZERMAC_SIMULATE=00AA,0016 RazerMac` opens the
 whole app with those simulated mice, for checking screens. The simulation can't tell whether a real mouse accepts
 a command; that still needs the hardware (`RazerMac --probe` is read-only and safe to ask a friend to run).
+
+## Website
+
+`site/` is the download page, live at https://razermac.avi-agent-hub.workers.dev (a static Cloudflare Worker).
+To ship a new version: bump the version in `build.sh` and `App.swift`, run `./release.sh`, update the version,
+file names and SHA-256 in `site/index.html`, then run `cf deploy site`.

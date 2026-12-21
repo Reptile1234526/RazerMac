@@ -10,4 +10,6 @@ hdiutil create -quiet -volname "RazerMac $V" -srcfolder "$STAGE" -fs HFS+ -forma
 rm -rf "$STAGE"
 git archive --format zip --prefix "RazerMac-$V/" -o "dist/RazerMac-$V-source.zip" HEAD
 shasum -a 256 dist/RazerMac-$V.dmg dist/RazerMac-$V-source.zip
+# The website serves these from site/download (cf deploy site publishes it).
+rm -rf site/download; mkdir -p site/download; cp "dist/RazerMac-$V.dmg" "dist/RazerMac-$V-source.zip" site/download/
 UNIVERSAL=0 RELEASE=0 ./build.sh >/dev/null   # put the local, locally signed build back

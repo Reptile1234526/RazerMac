@@ -1,0 +1,5 @@
+{
+  "name": "razermac",
+  "private": true,
+  "scripts": { "deploy": "cf deploy site" }
+}
