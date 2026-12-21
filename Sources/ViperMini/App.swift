@@ -5,7 +5,7 @@ import ServiceManagement
 /// wrapper through an alias keeps this building with the Command Line Tools alone.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-let appVersion = "2.0"
+let appVersion = "3.0"
 
 @main
 enum Main {
@@ -44,14 +44,14 @@ struct ViperMiniApp: App {
     @AppStorage(Pref.section) private var section = Pane.performance
 
     var body: some Scene {
-        Window("Viper Mini", id: "main") {
+        Window("RazerMac", id: "main") {
             ContentView().environmentObject(model)
                 .frame(minWidth: 780, idealWidth: 820, minHeight: 540, idealHeight: 580)
         }
         .defaultSize(width: 820, height: 580)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About Viper Mini") { showAbout() }
+                Button("About RazerMac") { showAbout() }
             }
             CommandGroup(before: .sidebar) {
                 ForEach(Array(Pane.allCases.enumerated()), id: \.1) { i, s in
@@ -63,7 +63,7 @@ struct ViperMiniApp: App {
 
         Settings { SettingsView() }
 
-        MenuBarExtra("Viper Mini", systemImage: "computermouse.fill", isInserted: $menuBar) {
+        MenuBarExtra("RazerMac", systemImage: "computermouse.fill", isInserted: $menuBar) {
             MenuBarMenu().environmentObject(model)
         }
     }
@@ -72,10 +72,10 @@ struct ViperMiniApp: App {
 func showAbout() {
     NSApp.activate()
     NSApp.orderFrontStandardAboutPanel(options: [
-        .applicationName: "Viper Mini",
+        .applicationName: "RazerMac",
         .applicationVersion: appVersion,
         .version: "",
-        .credits: NSAttributedString(string: "Settings for the wired Razer Viper Mini: DPI, polling rate, lighting and buttons.\nNot affiliated with Razer.",
+        .credits: NSAttributedString(string: "Settings for Razer mice on Mac: DPI, polling rate, lighting, battery and buttons.\nBuilt on OpenRazer (GPL-2.0-or-later). Not affiliated with or endorsed by Razer.",
                                      attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
     ])
 }
@@ -431,7 +431,7 @@ struct SettingsView: View {
                     login = SMAppService.mainApp.status == .enabled
                 }))
             } footer: {
-                Text(loginError ?? "With the menu bar icon on, closing the window keeps Viper Mini running there, so the DPI indicator keeps working.")
+                Text(loginError ?? "With the menu bar icon on, closing the window keeps RazerMac running there, so the DPI indicator keeps working.")
                     .font(.footnote).foregroundStyle(loginError == nil ? Color.secondary : Color.red).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -476,10 +476,10 @@ struct MenuBarMenu: View {
             Text(model.connected ? "\(model.deviceName) · \(model.supported ? "connecting…" : "not supported")" : "No Razer mouse connected")
         }
         Divider()
-        Button("Open Viper Mini…") { openWindow(id: "main"); NSApp.activate() }.keyboardShortcut("o")
+        Button("Open RazerMac…") { openWindow(id: "main"); NSApp.activate() }.keyboardShortcut("o")
         SettingsLink { Text("Settings…") }.keyboardShortcut(",")
         Divider()
-        Button("Quit Viper Mini") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button("Quit RazerMac") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 

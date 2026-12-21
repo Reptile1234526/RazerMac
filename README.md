@@ -1,4 +1,6 @@
-# Mouse settings for Razer mice on Mac
+# RazerMac
+
+Mouse settings for Razer mice on Mac.
 
 A Mac app for Razer mice: DPI stages, polling rate, lighting for every lit area, battery and sleep settings,
 scroll wheel modes, profiles, a menu bar icon and an on-screen DPI indicator.
@@ -11,7 +13,7 @@ wired and wireless through their USB receiver. Settings are written to the mouse
 - Not supported yet: keyboards, headsets, mouse mats and Bluetooth connections.
 
 Build: `./build.sh` (needs only the Xcode Command Line Tools).
-Check a mouse without changing anything: `"Viper Mini.app/Contents/MacOS/ViperMini" --probe`.
+Check a mouse without changing anything: `"RazerMac.app/Contents/MacOS/RazerMac" --probe`.
 Test every setting on the real mouse: `... --selftest` (quit the app first; it puts your settings back).
 
 License: GPL-2.0-or-later (see LICENSE), because it includes OpenRazer's code.

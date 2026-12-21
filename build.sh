@@ -1,14 +1,14 @@
 #!/bin/bash
-# Builds "Viper Mini.app" next to this script.
+# Builds "RazerMac.app" next to this script.
 set -euo pipefail
 cd "$(dirname "$0")"
 swift build -c release
-APP="Viper Mini.app"
+APP="RazerMac.app"
 mkdir -p "$APP/Contents/MacOS"
-cp "$(swift build -c release --show-bin-path)/ViperMini" "$APP/Contents/MacOS/ViperMini"
+cp "$(swift build -c release --show-bin-path)/ViperMini" "$APP/Contents/MacOS/RazerMac"
 ICONS=.build/AppIcon.iconset
 rm -rf "$ICONS"; mkdir -p "$ICONS" "$APP/Contents/Resources"
-"$APP/Contents/MacOS/ViperMini" --icon .build/icon.png
+"$APP/Contents/MacOS/RazerMac" --icon .build/icon.png
 for n in 16 32 128 256 512; do
   sips -z $n $n .build/icon.png --out "$ICONS/icon_${n}x$n.png" >/dev/null
   sips -z $((n*2)) $((n*2)) .build/icon.png --out "$ICONS/icon_${n}x$n@2x.png" >/dev/null
@@ -18,13 +18,14 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleExecutable</key><string>ViperMini</string>
+<key>CFBundleExecutable</key><string>RazerMac</string>
 <key>CFBundleIdentifier</key><string>local.vipermini</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>CFBundleName</key><string>Viper Mini</string>
+<key>CFBundleName</key><string>RazerMac</string>
+<key>CFBundleDisplayName</key><string>RazerMac</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.0</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>3.0</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
