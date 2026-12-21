@@ -32,3 +32,6 @@ a command; that still needs the hardware (`RazerMac --probe` is read-only and sa
 `site/` is the download page, live at https://razermac.avi-agent-hub.workers.dev (a static Cloudflare Worker).
 To ship a new version: bump the version in `build.sh` and `App.swift`, run `./release.sh`, update the version,
 file names and SHA-256 in `site/index.html`, then run `cf deploy site`.
+
+As of 2026-12-21 the site is offline (a "coming soon" page from `site-offline/`) until more mice are tested.
+Bring it back with `cf deploy site`; take it down again with `cf deploy site-offline`.
