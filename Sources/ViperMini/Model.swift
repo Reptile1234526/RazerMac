@@ -21,6 +21,9 @@ final class Model: ObservableObject {
     @Published private(set) var pressed: MouseButton?
     private var pressMonitors: [Any] = []
     private var flashTask: Task<Void, Never>?
+    private let hid = HIDWatcher()
+    /// Whether presses come straight from the mouse (so remapped buttons light up too).
+    @Published private(set) var readingMouse = false
     @Published private(set) var allProfiles: [Profile] = []
     /// Every Razer device plugged in, and the one this window shows.
     @Published private(set) var found: [Found] = []
@@ -70,11 +73,47 @@ final class Model: ObservableObject {
     }
 
     private func press(_ n: Int, down: Bool) {
-        guard connected, supported else { return }
+        guard connected, supported, !readingMouse else { return }
         // A remapped button sends what it was set to, so look for the button that sends this click.
         let mapped = (info?.canRemap == true) ? MouseButton.allCases.first { config.actions[$0] == .click(UInt8(clamping: n)) } : nil
         let fallback: [Int: MouseButton] = [1: .left, 2: .right, 3: .middle, 4: .back, 5: .forward]
         guard let b = mapped ?? fallback[n] else { return }
+        if down {
+            flashTask?.cancel()
+            pressed = b
+        } else if pressed == b {
+            flash(b, after: 0.12)
+        }
+    }
+
+    /// Reads the mouse directly when that's turned on and allowed; checked every second.
+    private func updateHID() {
+        let want = UserDefaults.standard.bool(forKey: HIDWatcher.pref) && HIDWatcher.allowed && connected && supported
+        if want, let pid = selected?.pid {
+            if hid.onInput == nil { hid.onInput = { [weak self] page, usage, down in self?.pressHID(page, usage, down) } }
+            hid.start(pid: Int(pid))
+        } else if hid.running {
+            hid.stop()
+        }
+        if readingMouse != hid.running { readingMouse = hid.running }
+    }
+
+    /// A signal from the mouse: a click, a key or a media key. Finds the button set to send it.
+    private func pressHID(_ page: UInt32, _ usage: UInt32, _ down: Bool) {
+        let actions = MouseButton.allCases.map { ($0, config.actions[$0] ?? $0.factory) }
+        var b: MouseButton?
+        switch page {
+        case 0x09:
+            b = actions.first { $0.1.clickNumber == UInt8(clamping: usage) }?.0
+            if b == nil, !(info?.canRemap ?? false) { b = [1: .left, 2: .right, 3: .middle, 4: .back, 5: .forward][Int(usage)] }
+        case 0x07:
+            guard usage >= 0x04, usage < 0xE0 else { return } // modifier keys come along with the key itself
+            b = actions.first { $0.1.keyUsage == UInt8(clamping: usage) }?.0
+        case 0x0C:
+            b = actions.first { $0.1.mediaUsage == UInt16(clamping: usage) }?.0
+        default: break
+        }
+        guard let b else { return }
         if down {
             flashTask?.cancel()
             pressed = b
@@ -123,6 +162,7 @@ final class Model: ObservableObject {
     /// Notices plugging and unplugging, and follows the DPI button on the mouse.
     private func tick() {
         guard inFlight == 0, pending.isEmpty else { return }
+        updateHID()
         let now = Found.scan()
         if now != found { found = now }
         if let s = selected, now.contains(s) {

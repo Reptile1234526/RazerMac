@@ -420,6 +420,8 @@ struct SettingsView: View {
     @AppStorage(Pref.dpiHUD) private var hud = true
     @ViewState private var login = SMAppService.mainApp.status == .enabled
     @ViewState private var loginError: String?
+    @AppStorage(HIDWatcher.pref) private var glowRemapped = false
+    @ViewState private var allowed = HIDWatcher.allowed
 
     var body: some View {
         Form {
@@ -431,8 +433,21 @@ struct SettingsView: View {
                     catch { loginError = error.localizedDescription }
                     login = SMAppService.mainApp.status == .enabled
                 }))
+                Toggle("Light up remapped buttons too", isOn: Binding(get: { glowRemapped }, set: { on in
+                    glowRemapped = on
+                    if on && !HIDWatcher.allowed { HIDWatcher.ask() }
+                    allowed = HIDWatcher.allowed
+                }))
+                if glowRemapped && !allowed {
+                    LabeledContent("RazerMac needs Input Monitoring") {
+                        Button("Open Privacy Settings") {
+                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
+                        }
+                    }
+                    .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in allowed = HIDWatcher.allowed }
+                }
             } footer: {
-                Text(loginError ?? "With the menu bar icon on, closing the window keeps RazerMac running there, so the DPI indicator keeps working.")
+                Text(loginError ?? "With the menu bar icon on, closing the window keeps RazerMac running there, so the DPI indicator keeps working.\n\nLighting up remapped buttons reads the mouse's own button and key signals, so the Mac asks for Input Monitoring. Only this mouse is read, and nothing is saved or sent anywhere.")
                     .font(.footnote).foregroundStyle(loginError == nil ? Color.secondary : Color.red).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
