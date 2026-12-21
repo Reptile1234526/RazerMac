@@ -1,11 +1,12 @@
 import AppKit
 
-/// Left click is left out on purpose: remapping it could leave no way to click anything.
+/// Changing left click asks to be confirmed, and changes back by itself if it isn't (see Model.setAction).
 enum MouseButton: UInt8, Codable, CaseIterable, Identifiable {
-    case right = 0x02, middle = 0x03, forward = 0x05, back = 0x04, dpi = 0x60
+    case left = 0x01, right = 0x02, middle = 0x03, forward = 0x05, back = 0x04, dpi = 0x60
     var id: UInt8 { rawValue }
     var name: String {
         switch self {
+        case .left: return "Left button"
         case .right: return "Right button"
         case .middle: return "Wheel click"
         case .forward: return "Side button, front"

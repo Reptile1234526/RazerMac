@@ -124,7 +124,9 @@ struct Config: Codable, Equatable {
         lighting = try c.decodeIfPresent(Lighting.self, forKey: .lighting) ?? lighting
         zones = (try? c.decodeIfPresent([Zone: Lighting].self, forKey: .zones)) ?? [:]
         zoneBrightness = (try? c.decodeIfPresent([Zone: Int].self, forKey: .zoneBrightness)) ?? [:]
-        actions = try c.decodeIfPresent([MouseButton: Action].self, forKey: .actions) ?? actions
+        // Profiles saved before a button could be changed keep that button's factory action.
+        let saved = try c.decodeIfPresent([MouseButton: Action].self, forKey: .actions) ?? [:]
+        actions.merge(saved) { _, new in new }
     }
 
     func light(_ z: Zone, main: Zone?) -> Lighting { z == main ? lighting : zones[z] ?? Lighting() }

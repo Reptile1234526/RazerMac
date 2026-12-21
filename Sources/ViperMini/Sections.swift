@@ -271,8 +271,8 @@ struct ButtonsSection: View {
                 }
             }
         } footer: {
-            Text("Left click can't be changed, so you always have a way to click.")
-                .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            Text("After you change left click, RazerMac asks whether to keep it, and changes it back after \(Int(Model.leftCheckSeconds)) seconds if you don't answer. Press Return to keep it.")
+                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .sheet(item: $recording) { b in
             RecordSheet(button: b) { a in
@@ -309,5 +309,30 @@ struct RecordSheet: View {
             }
         }
         .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) } }
+    }
+}
+
+/// Asks to keep a new left click, counting down to changing it back. Works from the keyboard alone.
+struct LeftCheckSheet: View {
+    @EnvironmentObject var model: Model
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "computermouse").font(.system(size: 34)).foregroundStyle(.tint)
+            Text("Keep the new left click?").font(.headline)
+            let now = model.config.actions[.left] ?? MouseButton.left.factory
+            Text("Left click now does: \(now.name).").foregroundStyle(.secondary)
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                let left = max(0, Int((model.leftCheck?.deadline.timeIntervalSince(ctx.date) ?? 0).rounded(.up)))
+                Text("Changing back in \(left) second\(left == 1 ? "" : "s").").monospacedDigit().foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Change Back") { model.revertLeft() }.keyboardShortcut(.cancelAction)
+                Button("Keep") { model.keepLeft() }.keyboardShortcut(.defaultAction)
+            }
+            Text("Return keeps it, Esc changes it back.").font(.caption).foregroundStyle(.tertiary)
+        }
+        .padding(24).frame(width: 340)
+        .interactiveDismissDisabled()
     }
 }

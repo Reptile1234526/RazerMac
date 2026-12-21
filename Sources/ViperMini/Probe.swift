@@ -13,6 +13,12 @@ func runProbe() -> Int32 {
         print(String(format: "== 1532:%04X id %llu", pids[i], ids[i]))
         guard let d = orz_open(pids[i], ids[i]) else { print("  can't open"); continue }
         defer { orz_close(d) }
+        if let info = MouseInfo.find(pids[i]), info.canRemap, let dev = Device(pid: pids[i], id: ids[i], info: info) {
+            for b: UInt8 in [0x01, 0x02, 0x03, 0x04, 0x05, 0x60] {
+                let r = (try? dev.command(0xFF, 0x02, 0x8C, size: 10, [1, b, 0])).map { Array($0[0..<10]) }
+                print(String(format: "  button %02X: ", b) + (r.map { $0.map { String(format: "%02X", $0) }.joined(separator: " ") } ?? "no answer"))
+            }
+        }
         for r in reads {
             var buf = [CChar](repeating: 0, count: 4096)
             let len = orz_read(d, r, &buf, 4096)

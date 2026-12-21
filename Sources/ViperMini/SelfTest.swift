@@ -55,6 +55,8 @@ func runSelfTest() -> Int32 {
             }
             let samples: [Action] = [.key(8, 0x2F), .media(0xCD), .dpi(7), .click(3), .disabled]
             for a in samples { check("rear side button: \(a.name)") { try Mouse.setAction(d, a, for: .back) } }
+            // Writes left click back as itself, so the test never leaves you without a click.
+            check("left button (rewritten as left click)") { try Mouse.setAction(d, .click(1), for: .left) }
         }
 
         check("restore settings") { try Mouse.apply(d, original) }

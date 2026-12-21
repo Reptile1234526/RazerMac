@@ -31,6 +31,17 @@ private struct RightButton: Shape {
     }
 }
 
+/// The left main button, the mirror image of the right one.
+private struct LeftButton: Shape {
+    func path(in r: CGRect) -> Path {
+        func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x / 100 * r.width, y: r.minY + y / 170 * r.height) }
+        var s = Path()
+        s.move(to: p(43, 0)); s.addLine(to: p(0, 0)); s.addLine(to: p(0, 104)); s.addLine(to: p(42, 78)); s.addLine(to: p(43, 78))
+        s.closeSubpath()
+        return s
+    }
+}
+
 /// A drawing of the mouse that shows its light and points out one button.
 struct MouseView: View {
     var lighting: Lighting
@@ -103,6 +114,9 @@ struct MouseView: View {
                                       startPoint: .leading, endPoint: .trailing))
             // The two main buttons catch a little more light
             shell.fill(LinearGradient(colors: [Color.white.opacity(0.07), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.55)))
+            if lit(.left) {
+                LeftButton().fill(accent.opacity(0.5)).frame(width: 100 * u, height: 170 * u).mask(shell)
+            }
             if lit(.right) {
                 RightButton().fill(accent.opacity(0.5)).frame(width: 100 * u, height: 170 * u).mask(shell)
             }

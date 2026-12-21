@@ -154,6 +154,7 @@ struct ContentView: View {
                     }
                 }
         }
+        .sheet(isPresented: Binding(get: { model.leftCheck != nil }, set: { if !$0 { model.keepLeft() } })) { LeftCheckSheet() }
         .onAppear { NSApp.setActivationPolicy(.regular) }
         .onDisappear { if menuBar { NSApp.setActivationPolicy(.accessory) } }
     }

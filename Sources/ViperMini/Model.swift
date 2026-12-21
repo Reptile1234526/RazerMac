@@ -178,9 +178,41 @@ final class Model: ObservableObject {
         write("lighting.\(z.rawValue)", delay: 0.2) { try Mouse.setLighting($0, z, l) }
     }
 
+    /// A left click change waiting to be kept. Without a yes it changes back, so a bad choice can't leave you unable to click.
+    struct LeftCheck: Equatable { var previous: Action; var deadline: Date }
+    @Published private(set) var leftCheck: LeftCheck?
+    static let leftCheckSeconds = 15.0
+    private var leftTimer: Task<Void, Never>?
+
     func setAction(_ a: Action, for b: MouseButton) {
+        let before = config.actions[b] ?? b.factory
         config.actions[b] = a
         write("button\(b.rawValue)") { try Mouse.setAction($0, a, for: b) }
+        if b == .left { checkLeft(before: before) }
+    }
+
+    private func checkLeft(before: Action) {
+        let now = config.actions[.left] ?? MouseButton.left.factory
+        let previous = leftCheck?.previous ?? before
+        guard now != previous, now != MouseButton.left.factory else { cancelLeftCheck(); return }
+        leftCheck = LeftCheck(previous: previous, deadline: Date().addingTimeInterval(Self.leftCheckSeconds))
+        NSApp?.activate()
+        leftTimer?.cancel()
+        leftTimer = Task {
+            try? await Task.sleep(for: .seconds(Self.leftCheckSeconds))
+            if !Task.isCancelled { revertLeft() }
+        }
+    }
+
+    private func cancelLeftCheck() { leftTimer?.cancel(); leftTimer = nil; leftCheck = nil }
+
+    func keepLeft() { cancelLeftCheck() }
+
+    func revertLeft() {
+        guard let c = leftCheck else { return }
+        cancelLeftCheck()
+        config.actions[.left] = c.previous
+        write("button\(MouseButton.left.rawValue)") { try Mouse.setAction($0, c.previous, for: .left) }
     }
 
     func setIdle(minutes: Int) { extras.idleMinutes = minutes; write("idle", delay: 0.3) { try Mouse.setIdle($0, minutes: minutes) } }
@@ -203,7 +235,9 @@ final class Model: ObservableObject {
     func apply(_ c: Config) {
         pending.values.forEach { $0.cancel() }
         pending = [:]
+        let leftBefore = config.actions[.left] ?? MouseButton.left.factory
         config = c
+        if info?.canRemap == true { checkLeft(before: leftBefore) }
         write("all") { try Mouse.apply($0, c) }
     }
 

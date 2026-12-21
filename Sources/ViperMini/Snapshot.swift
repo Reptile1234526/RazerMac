@@ -13,7 +13,7 @@ func runSnapshot(to path: String, what: String) -> Int32 {
     case "Mouse": size = NSSize(width: 900, height: 520)
         root = AnyView(HStack(spacing: 60) {
             MouseView(lighting: Lighting(effect: .solid, color: RGB(r: 255, g: 0, b: 0)), brightness: 255, animate: false)
-            MouseView(lighting: Lighting(effect: .solid, color: RGB(r: 0, g: 255, b: 120)), brightness: 255, highlight: .forward, animate: false)
+            MouseView(lighting: Lighting(effect: .solid, color: RGB(r: 0, g: 255, b: 120)), brightness: 255, highlight: .left, animate: false)
             MouseView(lighting: Lighting(effect: .solid, color: RGB(r: 40, g: 120, b: 255)), brightness: 255, highlight: .middle, animate: false)
             MouseView(lighting: Lighting(effect: .off), brightness: 0, highlight: .right, animate: false)
         }.padding(50).frame(height: 520).background(Color(white: 0.16)))
