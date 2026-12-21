@@ -5,3 +5,6 @@ dist/
 .cloudflare/
 site/download/
 site-offline/download/
+.tester-path
+reports/node_modules/
+reports/.cloudflare/

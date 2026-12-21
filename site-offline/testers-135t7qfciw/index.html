@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RazerMac beta testing</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/img/favicon.png">
+<style>
+:root { --bg:#0b0c0d; --panel:#141618; --line:#23262a; --text:#eef0f2; --dim:#9aa1a9; --faint:#6b727a; --green:#44d62c; --soft:rgba(68,214,44,.14);
+  font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); line-height:1.55; -webkit-font-smoothing:antialiased; }
+main { max-width:720px; margin:0 auto; padding:56px 22px 80px; }
+.top { display:flex; align-items:center; gap:14px; }
+.top img { width:56px; height:56px; }
+h1 { font-size:34px; letter-spacing:-.03em; margin:0; line-height:1.1; }
+.lede { color:var(--dim); font-size:17px; margin:16px 0 34px; }
+h2 { font-size:20px; letter-spacing:-.01em; margin:0 0 8px; display:flex; align-items:center; gap:10px; }
+h2 span { display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--soft); color:var(--green); font-size:14px; flex:none; }
+.step { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:14px; }
+.step p, .step li { color:var(--dim); font-size:15px; }
+.step ul { margin:8px 0 0; padding-left:20px; } .step li { margin:4px 0; }
+b { color:var(--text); font-weight:600; }
+.btn { display:inline-flex; align-items:center; gap:8px; padding:11px 18px; border-radius:999px; background:var(--green); color:#061104; font-weight:600; text-decoration:none; border:0; font-size:15px; cursor:pointer; }
+.btn:disabled { opacity:.5; cursor:default; }
+.small { font-size:13px; color:var(--faint); margin-top:10px; }
+.small a { color:var(--dim); }
+label { display:block; font-size:14px; font-weight:600; margin:18px 0 7px; }
+label em { font-weight:400; color:var(--faint); font-style:normal; }
+input[type=text], textarea { width:100%; font:inherit; font-size:14.5px; color:var(--text); background:#0f1112; border:1px solid var(--line); border-radius:10px; padding:11px 13px; outline:none; }
+textarea { min-height:150px; font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:12.5px; resize:vertical; }
+textarea.notes { font-family:inherit; font-size:14.5px; min-height:90px; }
+input:focus, textarea:focus { border-color:#3b4a37; box-shadow:0 0 0 4px var(--soft); }
+table { width:100%; border-collapse:collapse; font-size:14.5px; }
+td { padding:8px 0; border-bottom:1px solid #1b1e21; } td:first-child { color:var(--dim); }
+td.opts { text-align:right; white-space:nowrap; }
+.opts label { display:inline-flex; align-items:center; gap:5px; margin:0 0 0 14px; font-weight:400; font-size:14px; color:var(--dim); cursor:pointer; }
+kbd { font-family:ui-monospace,Menlo,monospace; font-size:.88em; background:#1c1f22; border:1px solid #2a2e32; border-radius:6px; padding:1px 6px; }
+#msg { margin-top:14px; font-size:15px; }
+.ok { color:var(--green); } .err { color:#ff6b6b; }
+.done { text-align:center; padding:40px 10px; }
+.done h2 { justify-content:center; font-size:24px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><img src="/img/icon-256.png" alt=""><h1>Help test RazerMac</h1></div>
+  <p class="lede">RazerMac is a small Mac app for Razer mice: DPI, polling rate, lighting, buttons and battery. It has only been tested on one mouse so far. Ten minutes with yours would help a lot. Thank you!</p>
+
+  <div class="step">
+    <h2><span>1</span>Download and open it</h2>
+    <p><a class="btn" href="/download/RazerMac-3.3.dmg">Download RazerMac 3.3 (beta)</a></p>
+    <p>Open the file and drag RazerMac into Applications. The first time you open it, macOS says it can't check the developer: click <b>Done</b>, then go to <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.</p>
+    <p class="small">Needs macOS 14 or later. Works on Apple silicon and Intel. Free software under the GPL: <a href="/download/RazerMac-3.3-source.zip">source code</a>.</p>
+  </div>
+
+  <div class="step">
+    <h2><span>2</span>Try it with your mouse</h2>
+    <p>Plug in your Razer mouse (or its wireless receiver) and open RazerMac. Then try whatever your mouse has:</p>
+    <ul>
+      <li><b>Performance:</b> move a DPI slider and feel the pointer speed change, and switch the polling rate.</li>
+      <li><b>Lighting:</b> change the color, effect and brightness, and check the mouse itself.</li>
+      <li><b>Buttons</b> (Viper Mini only for now): set a side button to something else and press it.</li>
+      <li><b>Power</b> (wireless mice): check the battery level looks right.</li>
+    </ul>
+    <p>RazerMac saves changes on the mouse. If anything ends up odd, unplug the mouse and plug it back in, or set it back in the app.</p>
+  </div>
+
+  <div class="step">
+    <h2><span>3</span>Send your results</h2>
+    <p>In RazerMac, choose <b>Help → Copy Test Report</b>, then paste it below. It lists your mouse model and what the app could read from it. It doesn't include serial numbers or anything about you.</p>
+    <form id="f">
+      <label for="model">Your mouse</label>
+      <input type="text" id="model" list="mice" placeholder="e.g. DeathAdder V3 Pro" autocomplete="off" required>
+      <datalist id="mice"></datalist>
+
+      <label>What worked?</label>
+      <table id="checks"></table>
+
+      <label for="report">Test report <em>(Help → Copy Test Report)</em></label>
+      <textarea id="report" placeholder="RazerMac 3.3 test report&#10;macOS …"></textarea>
+
+      <label for="notes">Anything else? <em>(optional)</em></label>
+      <textarea id="notes" class="notes" placeholder="What went wrong, what felt confusing, what you'd want next…"></textarea>
+
+      <label for="contact">How can we reach you with follow-up questions? <em>(optional: Reddit name, Discord, or email)</em></label>
+      <input type="text" id="contact" autocomplete="off">
+
+      <p style="margin-top:22px"><button class="btn" id="send" type="submit">Send results</button></p>
+      <p class="small">Your answers are stored privately and only used to make RazerMac work with more mice.</p>
+      <div id="msg" role="status"></div>
+    </form>
+  </div>
+</main>
+<script>
+  const CHECKS = [['opened', 'The app opened'], ['found', 'It found my mouse'], ['dpi', 'Changing DPI worked'], ['polling', 'Changing polling rate worked'],
+    ['lighting', 'Lighting changes showed on the mouse'], ['buttons', 'Button remapping worked'], ['battery', 'Battery level looked right']];
+  document.getElementById('checks').innerHTML = CHECKS.map(([k, t]) => `<tr><td>${t}</td><td class="opts">${['yes', 'no', 'n/a'].map(v =>
+    `<label><input type="radio" name="${k}" value="${v}">${v === 'n/a' ? 'Didn’t try / not on my mouse' : v[0].toUpperCase() + v.slice(1)}</label>`).join('')}</td></tr>`).join('');
+  fetch('/mice.json').then(r => r.json()).then(n => { document.getElementById('mice').innerHTML = n.map(x => `<option value="${x}">`).join(''); }).catch(() => {});
+
+  const f = document.getElementById('f'), msg = document.getElementById('msg'), send = document.getElementById('send');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const val = id => document.getElementById(id).value.trim();
+    if (!val('report') && !val('notes')) { msg.className = 'err'; msg.textContent = 'Please paste the test report, or write a note about what happened.'; return; }
+    const checks = Object.fromEntries(CHECKS.map(([k]) => [k, (f.querySelector(`input[name="${k}"]:checked`) || {}).value]).filter(([, v]) => v));
+    send.disabled = true; msg.className = ''; msg.textContent = 'Sending…';
+    try {
+      const r = await fetch('https://razermac-reports.avi-agent-hub.workers.dev/report', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: val('model'), checks, report: val('report'), notes: val('notes'), contact: val('contact') }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Something went wrong (' + r.status + ')');
+      f.parentElement.innerHTML = '<div class="done"><h2>Thank you!</h2><p>Your results were sent. They help RazerMac support more mice.</p></div>';
+    } catch (err) {
+      send.disabled = false; msg.className = 'err'; msg.textContent = err.message + '. Please try again in a moment.';
+    }
+  });
+</script>
+</body>
+</html>

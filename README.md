@@ -35,3 +35,9 @@ file names and SHA-256 in `site/index.html`, then run `cf deploy site`.
 
 As of 2026-12-21 the site is offline (a "coming soon" page from `site-offline/`) until more mice are tested.
 Bring it back with `cf deploy site`; take it down again with `cf deploy site-offline`.
+
+## Testers
+
+`site-offline/` also holds an unlisted testers page (its address is in TESTER-KIT.md) with the beta download
+and a feedback form. Reports go to `reports/`, a small Cloudflare Worker with a D1 database
+(deploy with `cd reports && cf deploy`). Read them with `reports/read-reports.sh`.
