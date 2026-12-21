@@ -27,12 +27,19 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleName</key><string>RazerMac</string>
 <key>CFBundleDisplayName</key><string>RazerMac</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>3.3</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>3.4</string>
+<key>CFBundleVersion</key><string>8</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
+# BETA_DAYS=30 makes a tester build that stops working after that many days (BETA_UNTIL=yyyy-mm-dd sets the day).
+UNTIL="${BETA_UNTIL:-}"
+[ -z "$UNTIL" ] && [ -n "${BETA_DAYS:-}" ] && UNTIL=$(date -v+"${BETA_DAYS}"d +%F)
+if [ -n "$UNTIL" ]; then
+  /usr/libexec/PlistBuddy -c "Add :RZBetaExpires string $UNTIL" "$APP/Contents/Info.plist"
+  echo "Test build: works until $UNTIL"
+fi
 # A stable signature lets macOS remember permissions (like Input Monitoring) across rebuilds.
 ID="RazerMac Local Signing"
 if [ "${RELEASE:-0}" != 1 ] && security find-identity -p codesigning | grep -q "\"$ID\""; then

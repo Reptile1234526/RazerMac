@@ -6,7 +6,7 @@ import ServiceManagement
 /// wrapper through an alias keeps this building with the Command Line Tools alone.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-let appVersion = "3.3"
+let appVersion = "3.4"
 
 @main
 enum Main {
@@ -33,6 +33,7 @@ enum Main {
             let path = CommandLine.arguments[i + 1]
             exit(MainActor.assumeIsolated { writeIcon(to: path) })
         }
+        if Beta.expired { MainActor.assumeIsolated { Beta.stop() } }
         ViperMiniApp.main()
     }
 }
@@ -46,6 +47,14 @@ enum Pref {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// The app can stay open for weeks in the menu bar, so a test version checks its date every hour too.
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard Beta.lastDay != nil else { return }
+        Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
+            MainActor.assumeIsolated { if Beta.expired { Beta.stop() } }
+        }
+    }
+
     /// With the menu bar icon on, closing the window leaves the app running there (and out of the Dock).
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { !Pref.flag(Pref.menuBar) }
 }
@@ -98,7 +107,7 @@ func showAbout() {
         .applicationName: "RazerMac",
         .applicationVersion: appVersion,
         .version: "",
-        .credits: NSAttributedString(string: "Settings for Razer mice on Mac: DPI, polling rate, lighting, battery and buttons.\nBuilt on OpenRazer (GPL-2.0-or-later). Not affiliated with or endorsed by Razer.",
+        .credits: NSAttributedString(string: "Settings for Razer mice on Mac: DPI, polling rate, lighting, battery and buttons.\nBuilt on OpenRazer (GPL-2.0-or-later). Not affiliated with or endorsed by Razer." + (Beta.lastDay == nil ? "" : "\n\n" + Beta.note),
                                      attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]),
     ])
 }

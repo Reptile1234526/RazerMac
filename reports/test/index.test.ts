@@ -14,7 +14,7 @@ beforeAll(async () => {
 
 describe("invite codes", () => {
 	it("serves the page and files with a good code", async () => {
-		for (const p of ["/", "/icon.png", "/mice.json", "/files/RazerMac-3.3.dmg", "/files/RazerMac-3.3-source.zip"]) {
+		for (const p of ["/", "/icon.png", "/mice.json", "/files/RazerMac-3.4.dmg", "/files/RazerMac-3.4-source.zip"]) {
 			const r = await get(good + p);
 			expect([p, r.status]).toEqual([p, 200]);
 			expect(r.headers.get("Cache-Control")).toContain("no-store");
@@ -23,7 +23,7 @@ describe("invite codes", () => {
 		expect((await get(good)).status).toBe(302);
 	});
 	it("serves nothing without one", async () => {
-		for (const p of ["/", "/testers.html", "/files/RazerMac-3.3.dmg", "/mice.json", off + "/", off + "/files/RazerMac-3.3.dmg", "/t/cccccccccccc/", good + "/testers.html"])
+		for (const p of ["/", "/testers.html", "/files/RazerMac-3.4.dmg", "/mice.json", off + "/", off + "/files/RazerMac-3.4.dmg", "/t/cccccccccccc/", good + "/testers.html"])
 			expect([p, (await get(p)).status]).toEqual([p, 404]);
 		expect((await post(off + "/report", { notes: "x" })).status).toBe(404);
 	});

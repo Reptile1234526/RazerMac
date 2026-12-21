@@ -10,6 +10,7 @@ hdiutil create -quiet -volname "RazerMac $V" -srcfolder "$STAGE" -fs HFS+ -forma
 rm -rf "$STAGE"
 git archive --format zip --prefix "RazerMac-$V/" -o "dist/RazerMac-$V-source.zip" HEAD
 shasum -a 256 dist/RazerMac-$V.dmg dist/RazerMac-$V-source.zip
-# The website serves these from site/download (cf deploy site publishes it).
-rm -rf site/download; mkdir -p site/download; cp "dist/RazerMac-$V.dmg" "dist/RazerMac-$V-source.zip" site/download/
-UNIVERSAL=0 RELEASE=0 ./build.sh >/dev/null   # put the local, locally signed build back
+# Tester builds (BETA_DAYS set) go to the invite-only service; others to the public website's folder.
+if [ -n "${BETA_DAYS:-}${BETA_UNTIL:-}" ]; then OUT=reports/public/files; else OUT=site/download; fi
+rm -rf "$OUT"; mkdir -p "$OUT"; cp "dist/RazerMac-$V.dmg" "dist/RazerMac-$V-source.zip" "$OUT/"
+UNIVERSAL=0 RELEASE=0 BETA_DAYS= BETA_UNTIL= ./build.sh >/dev/null   # put the local, locally signed build back

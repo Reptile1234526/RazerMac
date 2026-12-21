@@ -8,8 +8,8 @@ const FILES: Record<string, string> = {
 	"icon.png": "/icon.png",
 	"favicon.png": "/favicon.png",
 	"mice.json": "/mice.json",
-	"files/RazerMac-3.3.dmg": "/files/RazerMac-3.3.dmg",
-	"files/RazerMac-3.3-source.zip": "/files/RazerMac-3.3-source.zip",
+	"files/RazerMac-3.4.dmg": "/files/RazerMac-3.4.dmg",
+	"files/RazerMac-3.4-source.zip": "/files/RazerMac-3.4-source.zip",
 };
 
 let ready = false;
