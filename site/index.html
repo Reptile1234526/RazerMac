@@ -82,6 +82,9 @@ h2 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.03em; line-height: 1.1
 .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.01em; }
 .card p { margin: 0; color: var(--dim); font-size: 15px; }
 
+.split { display: grid; grid-template-columns: 1fr 1.35fr; gap: 48px; align-items: center; }
+.split .window { margin: 0; max-width: none; animation: none; }
+@media (max-width: 860px) { .split { grid-template-columns: 1fr; gap: 28px; } }
 /* Mice list */
 .search { margin-top: 34px; position: relative; max-width: 420px; }
 .search input { width: 100%; font: inherit; font-size: 15.5px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
@@ -183,6 +186,20 @@ footer p { margin: 0 0 6px; max-width: 620px; }
           <h3>DPI on screen</h3><p>Press the DPI button and the new stage appears on screen for a moment, just like it should.</p></div>
         <div class="card reveal"><div class="ic" style="background:#123a3a;color:#4fd8d0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
           <h3>Profiles</h3><p>Save setups for games, work or drawing, and switch between them from the window or the menu bar.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="battery">
+    <div class="wrap split">
+      <div class="reveal">
+        <div class="eyebrow">Wireless mice</div>
+        <h2>Battery at a glance.</h2>
+        <p class="sub">See the charge and whether it's charging, choose how long the mouse waits before it sleeps, and when it should warn you that it's running low. The level also shows under the mouse in the sidebar.</p>
+      </div>
+      <div class="window reveal">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <img src="/img/Power.jpg" width="1640" height="1160" loading="lazy" alt="RazerMac's Power page for a Razer Basilisk V3 Pro, showing 78% charging, sleep after 5 minutes and a low battery warning at 15%" style="display:block;width:100%;height:auto">
       </div>
     </div>
   </section>
