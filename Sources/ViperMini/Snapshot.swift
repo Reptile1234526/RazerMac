@@ -42,6 +42,23 @@ func runSnapshot(to path: String, what: String) -> Int32 {
     return 0
 }
 
+/// `RazerMac --demo-images <dir>`: the Viper Mini drawing on a transparent background, unlit and with each button
+/// pressed, plus one lit in red (used to place the website demo's glow). Drawn at 3x for sharp edges.
+@MainActor
+func writeDemoImages(to dir: String) -> Int32 {
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    var states: [(String, MouseButton?, Lighting)] = [("none", nil, Lighting(effect: .off)), ("lit", nil, Lighting(effect: .solid, color: RGB(r: 255, g: 0, b: 0)))]
+    states += [MouseButton.left, .right, .middle, .back, .forward].map { b in ("\(b)", Optional(b), Lighting(effect: .off)) }
+    for (name, b, light) in states {
+        let r = ImageRenderer(content: MouseView(lighting: light, brightness: light.effect == .off ? 0 : 255, highlight: b, animate: false)
+            .frame(width: 200, height: 368).padding(.horizontal, 40).padding(.vertical, 20))
+        r.scale = 3
+        guard let img = r.cgImage, let png = NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:]),
+              (try? png.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))) != nil else { return 1 }
+    }
+    return 0
+}
+
 /// `ViperMini --icon out.png`: draws the 1024 px app icon. build.sh turns it into an .icns file.
 @MainActor
 func writeIcon(to path: String) -> Int32 {

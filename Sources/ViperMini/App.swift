@@ -13,6 +13,9 @@ enum Main {
     static func main() {
         if CommandLine.arguments.contains("--selftest") { exit(runSelfTest()) }
         if CommandLine.arguments.contains("--probe") { exit(runProbe()) }
+        if let i = CommandLine.arguments.firstIndex(of: "--demo-images"), i + 1 < CommandLine.arguments.count {
+            exit(MainActor.assumeIsolated { writeDemoImages(to: CommandLine.arguments[i + 1]) })
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--simtest"), i + 1 < CommandLine.arguments.count {
             exit(MainActor.assumeIsolated { runSimTest(into: CommandLine.arguments[i + 1]) })
         }
