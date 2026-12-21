@@ -2,10 +2,13 @@
 # Builds "RazerMac.app" next to this script.
 set -euo pipefail
 cd "$(dirname "$0")"
-swift build -c release
+# UNIVERSAL=1 builds for Apple silicon and Intel; RELEASE=1 signs for sharing instead of with the local certificate.
+ARCHS=(); [ "${UNIVERSAL:-0}" = 1 ] && ARCHS=(--arch arm64 --arch x86_64)
+swift build -c release ${ARCHS[@]+"${ARCHS[@]}"}
 APP="RazerMac.app"
+rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-cp "$(swift build -c release --show-bin-path)/ViperMini" "$APP/Contents/MacOS/RazerMac"
+cp "$(swift build -c release ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)/ViperMini" "$APP/Contents/MacOS/RazerMac"
 ICONS=.build/AppIcon.iconset
 rm -rf "$ICONS"; mkdir -p "$ICONS" "$APP/Contents/Resources"
 "$APP/Contents/MacOS/RazerMac" --icon .build/icon.png
@@ -24,15 +27,15 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleName</key><string>RazerMac</string>
 <key>CFBundleDisplayName</key><string>RazerMac</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>3.0</string>
-<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>3.1</string>
+<key>CFBundleVersion</key><string>5</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
 # A stable signature lets macOS remember permissions (like Input Monitoring) across rebuilds.
 ID="RazerMac Local Signing"
-if security find-identity -p codesigning | grep -q "\"$ID\""; then
+if [ "${RELEASE:-0}" != 1 ] && security find-identity -p codesigning | grep -q "\"$ID\""; then
   codesign --force --sign "$ID" "$APP"
 else
   codesign --force --sign - "$APP"

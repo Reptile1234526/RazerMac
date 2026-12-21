@@ -6,7 +6,7 @@ import ServiceManagement
 /// wrapper through an alias keeps this building with the Command Line Tools alone.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-let appVersion = "3.0"
+let appVersion = "3.1"
 
 @main
 enum Main {
