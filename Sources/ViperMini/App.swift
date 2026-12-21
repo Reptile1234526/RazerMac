@@ -6,23 +6,24 @@ import ServiceManagement
 /// wrapper through an alias keeps this building with the Command Line Tools alone.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-let appVersion = "3.2"
+let appVersion = "3.3"
 
 @main
 enum Main {
     static func main() {
         if CommandLine.arguments.contains("--selftest") { exit(runSelfTest()) }
+        // RAZERMAC_SIMULATE=008A,00B6 runs the whole app against simulated mice (for checking screens).
+        if let ids = ProcessInfo.processInfo.environment["RAZERMAC_SIMULATE"] {
+            let pids = ids.split(separator: ",").compactMap { UInt16($0.trimmingCharacters(in: .whitespaces), radix: 16) }
+            orz_simulate(pids, Int32(pids.count), nil)
+        }
         if CommandLine.arguments.contains("--probe") { exit(runProbe()) }
+        if CommandLine.arguments.contains("--report") { print(testReport(), terminator: ""); exit(0) }
         if let i = CommandLine.arguments.firstIndex(of: "--demo-images"), i + 1 < CommandLine.arguments.count {
             exit(MainActor.assumeIsolated { writeDemoImages(to: CommandLine.arguments[i + 1]) })
         }
         if let i = CommandLine.arguments.firstIndex(of: "--simtest"), i + 1 < CommandLine.arguments.count {
             exit(MainActor.assumeIsolated { runSimTest(into: CommandLine.arguments[i + 1]) })
-        }
-        // RAZERMAC_SIMULATE=008A,00B6 runs the whole app against simulated mice (for checking screens).
-        if let ids = ProcessInfo.processInfo.environment["RAZERMAC_SIMULATE"] {
-            let pids = ids.split(separator: ",").compactMap { UInt16($0.trimmingCharacters(in: .whitespaces), radix: 16) }
-            orz_simulate(pids, Int32(pids.count), nil)
         }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             let a = CommandLine.arguments
@@ -64,6 +65,16 @@ struct ViperMiniApp: App {
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About RazerMac") { showAbout() }
+            }
+            CommandGroup(replacing: .help) {
+                Button("Copy Test Report") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(testReport(), forType: .string)
+                    let alert = NSAlert()
+                    alert.messageText = "Test report copied"
+                    alert.informativeText = "Paste it into the tester form. It lists your mouse model and what RazerMac could read from it. Serial numbers are left out."
+                    alert.runModal()
+                }
             }
             CommandGroup(before: .sidebar) {
                 ForEach(Array(Pane.allCases.enumerated()), id: \.1) { i, s in

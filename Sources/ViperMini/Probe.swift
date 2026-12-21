@@ -3,6 +3,14 @@ import COpenRazer
 
 /// `ViperMini --probe`: lists Razer devices and reads every setting OpenRazer's driver can read. Changes nothing.
 func runProbe() -> Int32 {
+    print(probeText(full: true), terminator: "")
+    return 0
+}
+
+/// What the probe found, as text. Without `full`, the serial number and USB location are left out (for test reports).
+func probeText(full: Bool) -> String {
+    var out = ""
+    func print(_ s: String) { out += s + "\n" }
     var pids = [UInt16](repeating: 0, count: 16), ids = [UInt64](repeating: 0, count: 16)
     let n = Int(orz_list(&pids, &ids, 16))
     print("\(n) Razer device(s)")
@@ -10,7 +18,8 @@ func runProbe() -> Int32 {
                  "matrix_brightness", "logo_led_brightness", "scroll_led_brightness", "charge_level", "charge_status",
                  "device_idle_time", "charge_low_threshold", "scroll_mode", "scroll_acceleration", "scroll_smart_reel"]
     for i in 0..<n {
-        print(String(format: "== 1532:%04X id %llu", pids[i], ids[i]))
+        let name = MouseInfo.find(pids[i])?.name ?? "not in RazerMac's list"
+        print(String(format: "== 1532:%04X ", pids[i]) + name + (full ? " (id \(ids[i]))" : ""))
         guard let d = orz_open(pids[i], ids[i]) else { print("  can't open"); continue }
         defer { orz_close(d) }
         if let info = MouseInfo.find(pids[i]), info.canRemap, let dev = Device(pid: pids[i], id: ids[i], info: info) {
@@ -19,7 +28,7 @@ func runProbe() -> Int32 {
                 print(String(format: "  button %02X: ", b) + (r.map { $0.map { String(format: "%02X", $0) }.joined(separator: " ") } ?? "no answer"))
             }
         }
-        for r in reads {
+        for r in reads where full || r != "device_serial" {
             var buf = [CChar](repeating: 0, count: 4096)
             let len = orz_read(d, r, &buf, 4096)
             if len >= 0 {
@@ -32,5 +41,17 @@ func runProbe() -> Int32 {
             }
         }
     }
-    return 0
+    return out
+}
+
+/// The report testers paste into the feedback form: app and Mac versions plus the probe, without serial numbers.
+func testReport() -> String {
+    let os = ProcessInfo.processInfo.operatingSystemVersion
+    var arch = "unknown"
+    #if arch(arm64)
+    arch = "Apple silicon"
+    #elseif arch(x86_64)
+    arch = "Intel"
+    #endif
+    return "RazerMac \(appVersion) test report\nmacOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion), \(arch)\n" + probeText(full: false)
 }
