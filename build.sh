@@ -30,5 +30,11 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
-codesign --force --sign - "$APP"
+# A stable signature lets macOS remember permissions (like Input Monitoring) across rebuilds.
+ID="RazerMac Local Signing"
+if security find-identity -p codesigning | grep -q "\"$ID\""; then
+  codesign --force --sign "$ID" "$APP"
+else
+  codesign --force --sign - "$APP"
+fi
 echo "Built $PWD/$APP"
