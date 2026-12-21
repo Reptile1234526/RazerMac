@@ -6,7 +6,7 @@ import ServiceManagement
 /// wrapper through an alias keeps this building with the Command Line Tools alone.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
-let appVersion = "3.1"
+let appVersion = "3.2"
 
 @main
 enum Main {
@@ -288,7 +288,7 @@ struct DeviceImage: View {
         if info?.isViperMini ?? true {
             MouseView(lighting: lighting, brightness: brightness, highlight: highlight, animate: animate)
         } else {
-            GenericMouseView(lighting: info?.zoneList.isEmpty == false ? lighting : Lighting(effect: .off), brightness: brightness)
+            GenericMouseView(lighting: info?.zoneList.isEmpty == false ? lighting : Lighting(effect: .off), brightness: brightness, highlight: highlight)
         }
     }
 }

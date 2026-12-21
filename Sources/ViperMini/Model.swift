@@ -19,6 +19,8 @@ final class Model: ObservableObject {
     @Published var extras = Extras()
     /// The mouse button being pressed right now, so the drawing can light it up.
     @Published private(set) var pressed: MouseButton?
+    /// For --snapshot: draws the window as if this button were held down.
+    func showPressed(_ b: MouseButton?) { pressed = b }
     private var pressMonitors: [Any] = []
     private var flashTask: Task<Void, Never>?
     private let hid = HIDWatcher()

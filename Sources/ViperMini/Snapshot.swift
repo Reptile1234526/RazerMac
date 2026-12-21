@@ -29,6 +29,10 @@ func runSnapshot(to path: String, what: String) -> Int32 {
     window.orderBack(nil)
     let deadline = Date().addingTimeInterval(10)
     while !model.loaded, Date() < deadline, what != "Settings", what != "Indicator", what != "Mouse" { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    // RAZERMAC_PRESS=left|right|middle|back|forward draws that button lit, as when it's pressed.
+    if let name = ProcessInfo.processInfo.environment["RAZERMAC_PRESS"] {
+        model.showPressed(MouseButton.allCases.first { "\($0)" == name })
+    }
     RunLoop.main.run(until: Date().addingTimeInterval(0.8)) // let SwiftUI lay out the loaded form
     guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return 1 }
     view.cacheDisplay(in: view.bounds, to: rep)

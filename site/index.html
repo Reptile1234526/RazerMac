@@ -62,6 +62,14 @@ h1 em { font-style: normal; color: var(--green); }
 .window .bar i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
 .window .bar i:nth-child(2) { background: #febc2e; } .window .bar i:nth-child(3) { background: #28c840; }
 .window img { display: block; width: 100%; height: auto; }
+.screen { position: relative; }
+.screen .press { position: absolute; opacity: 0; transition: opacity .12s ease-out; pointer-events: none; }
+.screen .press.on { opacity: 1; transition-duration: .04s; }
+.try { position: relative; display: inline-flex; align-items: center; gap: 9px; margin-top: 18px; padding: 7px 14px 7px 11px; border-radius: 999px;
+  font-size: 13.5px; color: var(--dim); background: var(--green-soft); border: 1px solid rgba(68, 214, 44, .25); transition: color .2s, background .2s; }
+.try svg { width: 16px; height: 16px; color: var(--green); }
+.try b { color: var(--text); font-weight: 600; }
+@media (hover: none) { .try { display: none; } }
 .tabs { display: flex; gap: 6px; justify-content: center; margin-top: 26px; flex-wrap: wrap; }
 .tabs button { font: inherit; font-size: 14px; color: var(--dim); background: transparent; border: 1px solid var(--line); border-radius: 999px;
   padding: 7px 15px; cursor: pointer; transition: all .15s; }
@@ -155,8 +163,12 @@ footer p { margin: 0 0 6px; max-width: 620px; }
 
       <div class="window" aria-live="polite">
         <div class="bar"><i></i><i></i><i></i></div>
-        <img id="shot" src="/img/Performance.jpg" width="1640" height="1160" alt="RazerMac showing DPI stages and polling rate">
+        <div class="screen" id="screen">
+          <img id="shot" src="/img/Performance.jpg" width="1640" height="1160" alt="RazerMac showing DPI stages and polling rate">
+        </div>
       </div>
+      <div class="try" id="try"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v3"/></svg>
+        <span id="tryText">Try it: press the buttons on your mouse and watch the drawing.</span></div>
       <div class="tabs" role="tablist">
         <button role="tab" aria-selected="true" data-shot="Performance" data-alt="DPI stages and polling rate">Performance</button>
         <button role="tab" aria-selected="false" data-shot="Lighting" data-alt="Lighting color, effect and brightness">Lighting</button>
@@ -260,6 +272,37 @@ footer p { margin: 0 0 6px; max-width: 620px; }
     shot.alt = 'RazerMac showing ' + b.dataset.alt.toLowerCase();
   }));
   ['Lighting', 'Buttons', 'Power'].forEach(n => { new Image().src = '/img/' + n + '.jpg'; });
+
+  // Live demo: pressing a button on your own mouse lights it up on the drawing, like the app does.
+  // Overlays are cut from the app's own renders; boxes are x, y, width, height in the 1640x1160 screenshot.
+  const screen = document.getElementById('screen'), tryText = document.getElementById('tryText');
+  const BOX = { v: [120, 36, 220, 260], g: [112, 24, 236, 216] };
+  const NAMES = ['left', 'middle', 'right', 'back', 'forward'];   // index = MouseEvent.button
+  const LABEL = { left: 'Left button', middle: 'Wheel click', right: 'Right button', back: 'Back button', forward: 'Forward button' };
+  const overlays = {};
+  for (const k of ['v', 'g']) for (const n of NAMES) {
+    const img = new Image(); const [x, y, w, h] = BOX[k];
+    img.src = `/img/press/${k}-${n}.jpg`; img.alt = ''; img.className = 'press';
+    Object.assign(img.style, { left: x / 16.4 + '%', top: y / 11.6 + '%', width: w / 16.4 + '%' });
+    screen.appendChild(img); overlays[k + n] = img;
+  }
+  const set = () => document.querySelector('.tabs [aria-selected="true"]').dataset.shot === 'Power' ? 'g' : 'v';
+  let lit = null, off;
+  const show = n => {
+    clearTimeout(off);
+    if (lit) lit.classList.remove('on');
+    lit = n ? overlays[set() + n] : null;
+    if (lit) { lit.classList.add('on'); tryText.innerHTML = `<b>${LABEL[n]}</b>: that's what RazerMac shows when you press it.`; }
+  };
+  const inDemo = e => e.target instanceof Element && e.target.closest('.window');
+  addEventListener('mousedown', e => { const n = NAMES[e.button]; if (!n) return; show(n); if (inDemo(e) && e.button > 2) e.preventDefault(); });
+  addEventListener('mouseup', e => {
+    if (inDemo(e) && e.button > 2) e.preventDefault();   // keeps back/forward from leaving the page over the demo
+    if (lit && lit === overlays[set() + NAMES[e.button]]) { const l = lit; off = setTimeout(() => { if (lit === l) show(null); }, 120); }
+  });
+  addEventListener('blur', () => show(null));
+  screen.addEventListener('contextmenu', e => e.preventDefault());
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => show(null)));
 
   // Supported mice
   const list = document.getElementById('list'), empty = document.getElementById('empty'), q = document.getElementById('q');

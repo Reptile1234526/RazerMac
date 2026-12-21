@@ -225,6 +225,7 @@ struct IconView: View {
 struct GenericMouseView: View {
     var lighting: Lighting
     var brightness: Int
+    var highlight: MouseButton? = nil
 
     var body: some View {
         let level = lighting.effect == .off ? 0 : Double(brightness) / 255
@@ -244,13 +245,37 @@ struct GenericMouseView: View {
                     .stroke(Color.black, lineWidth: 1.1 * u)
                 Path { p in p.move(to: CGPoint(x: 6 * u, y: 72 * u)); p.addQuadCurve(to: CGPoint(x: 94 * u, y: 72 * u), control: CGPoint(x: 50 * u, y: 80 * u)) }
                     .stroke(Color.black, lineWidth: 1.1 * u).mask(BodyShape())
-                RoundedRectangle(cornerRadius: 4 * u).fill(Color(white: 0.3)).frame(width: 8 * u, height: 24 * u).position(x: 50 * u, y: 28 * u)
+                // Pressed buttons light up, as on the detailed Viper Mini drawing.
+                // Each main button runs down to its half of the curved seam (the seam's curve split at the middle).
+                ForEach([MouseButton.left, .right], id: \.self) { side in
+                    if highlight == side {
+                        let m: (CGFloat) -> CGFloat = { side == .left ? $0 * u : (100 - $0) * u }
+                        Path { p in
+                            p.move(to: CGPoint(x: m(-2), y: -2 * u)); p.addLine(to: CGPoint(x: m(50), y: -2 * u))
+                            p.addLine(to: CGPoint(x: m(50), y: 76 * u))
+                            p.addQuadCurve(to: CGPoint(x: m(6), y: 72 * u), control: CGPoint(x: m(28), y: 76 * u))
+                            p.addLine(to: CGPoint(x: m(-2), y: 72 * u)); p.closeSubpath()
+                        }
+                        .fill(Color.accentColor.opacity(0.5)).mask(BodyShape())
+                    }
+                }
+                RoundedRectangle(cornerRadius: 4 * u).fill(highlight == .middle ? AnyShapeStyle(Color.accentColor.gradient) : AnyShapeStyle(Color(white: 0.3)))
+                    .frame(width: 8 * u, height: 24 * u).position(x: 50 * u, y: 28 * u)
+                    .shadow(color: highlight == .middle ? .accentColor : .clear, radius: 4 * u)
+                // Side buttons: shown only while pressed, since their place differs from mouse to mouse.
+                ForEach([MouseButton.forward, .back], id: \.self) { b in
+                    if highlight == b {
+                        Capsule().fill(Color.accentColor.gradient).frame(width: 4 * u, height: 14 * u)
+                            .position(x: 5 * u, y: (b == .forward ? 62 : 79) * u).shadow(color: .accentColor, radius: 4 * u)
+                    }
+                }
                 Circle().stroke(color.opacity(level), lineWidth: 1.6 * u).frame(width: 15 * u, height: 15 * u)
                     .position(x: 50 * u, y: 135 * u).shadow(color: color.opacity(level), radius: 3 * u)
             }
             .frame(width: 100 * u, height: 170 * u)
         }
         .aspectRatio(100 / 170, contentMode: .fit)
+        .animation(.easeOut(duration: 0.12), value: highlight)
         .accessibilityHidden(true)
     }
 }
