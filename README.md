@@ -36,8 +36,8 @@ a command; that still needs the hardware (`RazerMac --probe` is read-only and sa
 ## Website
 
 `site/` is the download page, live at https://razermac.avi-agent-hub.workers.dev: a Cloudflare Worker whose pages are in `site/public/`.
-`site/src/index.ts` counts downloads of the app in a Durable Object and sends the new total to every open page. It stores
-only that number, nothing about who downloaded.
+`site/src/index.ts` counts downloads of the app in a Durable Object and sends the new total to every open page. Each
+person counts once: it keeps a keyed hash of their internet address, not the address itself.
 
 To ship a new version: bump the version in `build.sh`, commit, run `./release.sh`, update the version, file names and
 SHA-256 in `site/public/index.html`, then `cd site && npm ci && npm test -- --run && npx cf deploy`.
