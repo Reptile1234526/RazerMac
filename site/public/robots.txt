@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /download/
+
+Sitemap: https://razermac.avi-agent-hub.workers.dev/sitemap.xml
