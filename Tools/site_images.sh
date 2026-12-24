@@ -1,10 +1,10 @@
 #!/bin/bash
-# Renders the website's screenshots (site/img) and the pressed-button overlays used by the live demo.
+# Renders the website's screenshots (site/public/img) and the pressed-button overlays used by the live demo.
 # Performance, Lighting and Buttons show the connected mouse; Battery shows a simulated Basilisk V3 Pro (Wireless).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 B="$(swift build -c release --show-bin-path)/ViperMini"
-T=$(mktemp -d); OUT=site/img; mkdir -p "$OUT/press"
+T=$(mktemp -d); OUT=site/public/img; mkdir -p "$OUT/press"
 snap() { perl -e 'alarm 30; exec @ARGV' "$B" --snapshot "$1" "$2" >/dev/null; }
 for p in Performance Lighting Buttons; do snap "$T/$p.png" $p; done
 RAZERMAC_SIMULATE=00AB snap "$T/Power.png" Power

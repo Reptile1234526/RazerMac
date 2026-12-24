@@ -3,8 +3,10 @@ Viper Mini.app/
 RazerMac.app/
 dist/
 .cloudflare/
-site/download/
+site/public/download/
 site-offline/download/
 .tester-path
 reports/node_modules/
 reports/.cloudflare/
+site/node_modules/
+site/.cloudflare/

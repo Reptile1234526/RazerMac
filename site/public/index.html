@@ -55,6 +55,18 @@ h1 em { font-style: normal; color: var(--green); }
 .meta { position: relative; margin-top: 16px; color: var(--faint); font-size: 13.5px; animation: rise .8s .2s ease-out both; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
+/* Live download count */
+.live { position: relative; display: flex; width: fit-content; margin: 18px auto 0; align-items: center; gap: 10px; padding: 7px 15px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+.live[hidden] { display: none; }
+.live b { color: var(--text); font-weight: 650; display: inline-block; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.live.on i { background: var(--green); animation: beat 2s ease-out infinite; }
+.live.bump b { animation: bump .5s ease-out; }
+@keyframes beat { from { box-shadow: 0 0 0 0 rgba(68, 214, 44, .5); } 70%, to { box-shadow: 0 0 0 8px rgba(68, 214, 44, 0); } }
+@keyframes bump { 35% { transform: translateY(-3px) scale(1.25); color: var(--green); } }
+.early { margin: 20px auto 0; max-width: 560px; color: var(--dim); font-size: 14px; }
+
 /* Window frame around screenshots */
 .window { position: relative; margin: 64px auto 0; max-width: 940px; border-radius: 14px; overflow: hidden; background: #262626;
   border: 1px solid #343434; box-shadow: 0 50px 120px -30px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .03) inset;
@@ -136,7 +148,8 @@ footer p { margin: 0 0 6px; max-width: 620px; }
       <a href="#features">Features</a>
       <a href="#mice">Supported mice</a>
       <a href="#install">Install</a>
-      <a class="btn primary small" href="/download/RazerMac-3.2.dmg">Download</a>
+      <a href="https://github.com/Reptile1234526/RazerMac">GitHub</a>
+      <a class="btn primary small" href="/download/RazerMac-3.5.dmg">Download</a>
     </nav>
   </div>
 </header>
@@ -148,13 +161,14 @@ footer p { margin: 0 0 6px; max-width: 620px; }
       <h1>Your Razer mouse,<br><em>at home on the Mac.</em></h1>
       <p class="lede">A small, free app for DPI, polling rate, lighting, buttons and battery. No account, no background bloat, nothing sent anywhere.</p>
       <div class="cta">
-        <a class="btn primary" href="/download/RazerMac-3.2.dmg">
+        <a class="btn primary" href="/download/RazerMac-3.5.dmg">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
           Download for macOS
         </a>
         <a class="btn ghost" href="#mice">Check your mouse</a>
       </div>
-      <div class="meta">Version 3.2 · macOS 14 Sonoma or later · Apple silicon and Intel · 1.9 MB</div>
+      <div class="meta">Version 3.5 · macOS 14 Sonoma or later · Apple silicon and Intel · 1.9 MB</div>
+      <div class="live" data-live hidden><i></i><span><b data-n>0</b> <span data-word>downloads</span></span></div>
 
       <div class="window">
         <div class="bar"><i></i><i></i><i></i></div>
@@ -242,11 +256,13 @@ footer p { margin: 0 0 6px; max-width: 620px; }
         <h2>Ready when you are.</h2>
         <p class="sub">Free, with no account. For macOS 14 Sonoma or later, on Apple silicon and Intel Macs.</p>
         <div class="cta">
-          <a class="btn primary" href="/download/RazerMac-3.2.dmg">
+          <a class="btn primary" href="/download/RazerMac-3.5.dmg">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
-            Download RazerMac 3.2
+            Download RazerMac 3.5
           </a>
         </div>
+        <div class="live" data-live hidden><i></i><span><b data-n>0</b> <span data-word>downloads</span></span></div>
+        <p class="early">Early version: tested on a real Viper Mini so far, and on simulated versions of the other mice. <a href="https://github.com/Reptile1234526/RazerMac/issues/new">Tell me how yours works</a>.</p>
         <div class="files">SHA-256 of the app: <code>07f4b2c380a4849f55e7b2ee4212cce20592c936f08ccc120334708b84d9b097</code></div>
       </div>
     </div>
@@ -257,9 +273,9 @@ footer p { margin: 0 0 6px; max-width: 620px; }
   <div class="wrap">
     <div>
       <p><b style="color:var(--dim)">RazerMac</b> is an independent project. It is not affiliated with, endorsed by, or sponsored by Razer Inc. Razer and the names of its products are trademarks of Razer Inc., used here only to say which mice the app works with.</p>
-      <p>Device support from <a href="https://openrazer.github.io/">OpenRazer</a>, licensed under the GPL. No accounts, no tracking: the app and this site collect nothing.</p>
+      <p>Device support from <a href="https://openrazer.github.io/">OpenRazer</a>, licensed under the GPL. No accounts, no tracking: the app collects nothing, and this site only counts how many times it is downloaded.</p>
     </div>
-    <div>License: GPL-2.0-or-later · <a href="/download/RazerMac-3.2-source.zip">Source code</a></div>
+    <div>License: GPL-2.0-or-later · <a href="https://github.com/Reptile1234526/RazerMac">Source code on GitHub</a> · <a href="/download/RazerMac-3.5-source.zip">3.5 source (zip)</a></div>
   </div>
 </footer>
 
@@ -276,6 +292,22 @@ footer p { margin: 0 0 6px; max-width: 620px; }
     };
     q.addEventListener('input', filter);
   });
+
+  // Live download count: the server sends the new total whenever someone downloads.
+  const live = document.querySelectorAll('[data-live]'); let wait = 1000, sock = null, beat = 0, again = 0;
+  const showCount = n => { for (const e of live) {
+    const b = e.querySelector('[data-n]'), t = n.toLocaleString('en-US');
+    if (!e.hidden && b.textContent !== t) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
+    b.textContent = t; e.querySelector('[data-word]').textContent = n === 1 ? 'download' : 'downloads'; e.hidden = false; } };
+  const lit = on => live.forEach(e => e.classList.toggle('on', on));
+  const listen = () => {
+    clearTimeout(again); if (sock || document.hidden) return;
+    const ws = sock = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/downloads');
+    ws.onopen = () => { wait = 1000; lit(true); beat = setInterval(() => ws.send('ping'), 30000); };
+    ws.onmessage = e => { if (/^\d+$/.test(e.data)) showCount(+e.data); };
+    ws.onclose = () => { clearInterval(beat); lit(false); sock = null; again = setTimeout(listen, wait); wait = Math.min(wait * 2, 60000); };
+  };
+  listen(); document.addEventListener('visibilitychange', listen);
 
   // Fade sections in as they scroll into view
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
